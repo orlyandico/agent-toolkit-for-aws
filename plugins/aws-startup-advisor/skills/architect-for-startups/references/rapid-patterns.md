@@ -8,7 +8,7 @@ Opinionated architecture choices for startups. These differ from standard AWS gu
 
 - **API Gateway HTTP API over REST API**: $1/M requests vs $3.50/M, lower latency. REST API only if you need request validation, caching, or usage plans.
 - **Skip OpenSearch Serverless for RAG**: ~$700/month minimum. Use Bedrock Knowledge Base with managed vector store instead.
-- **Aurora Serverless v2 minimum is $43/month** (0.5 ACU floor) — not truly zero-scale. DynamoDB is $0 at rest.
+- **Aurora Serverless v2 costs $43/month at a 0.5 ACU floor.** A 0 ACU minimum auto-pauses idle instances to storage-only cost, but any open connection (an app's connection pool, RDS Proxy) keeps it running. DynamoDB on-demand is $0 at rest.
 - **Fargate over Lambda for multi-tenant SaaS**: containers give more flexibility for tenant routing, connection pooling, long-running requests.
 - **Presigned S3 URLs for uploads**: Skip Lambda entirely for large file uploads from mobile/web clients.
 

@@ -1,7 +1,7 @@
 ---
 name: architect-for-startups
 description: >-
-  Startup-tailored AWS architecture advice for non-agent workloads, adjusted to stage (pre-revenue through Series B+), team size, runway, and credits. Not for AI agents: deploying one, picking its runtime, or any agentic architecture is agent-advisor. Use when a founder wants guidance or a recommendation rather than code changes: which services to choose, where to host a web app, designing or reviewing an architecture, tenant isolation for a multi-tenant SaaS, stretching credits and controlling cost, or preparing for a fundraise or technical diligence. Scaffolding into the codebase is start-building-for-startups. Do not use for: writing code, Activate / programs / credits lookups (knowledge-base-for-startups), a copy-paste prompt (prompt-library-for-startups), pricing an infrastructure change before it ships (cost-regression-check), self-hosted LLM batch inference (self-hosted-llm-batch-inference), or migration intent (`gcp-to-aws`, `azure-to-aws`, `heroku-to-aws`, `llm-to-bedrock`, `claude-apps-to-bedrock`).
+  Startup-tailored AWS architecture advice for non-agent workloads, adjusted to stage (pre-revenue through Series B+), team size, runway, and credits. Not for AI agents: deploying one, its runtime, or any agentic architecture is agent-advisor. Use when a founder wants advice, not code changes: which services to choose, where to host a web app, designing or reviewing an architecture, tenant isolation for a multi-tenant SaaS, stretching credits and cost, or preparing for a fundraise or technical diligence. Scaffolding into the codebase is start-building-for-startups. Do not use for: writing code, database-only questions (databases-for-startups), Activate / programs / credits lookups (knowledge-base-for-startups), a copy-paste prompt (prompt-library-for-startups), pricing an infrastructure change before it ships (cost-regression-check), self-hosted LLM batch inference (self-hosted-llm-batch-inference), or migration intent (`gcp-to-aws`, `azure-to-aws`, `heroku-to-aws`, `llm-to-bedrock`, `claude-apps-to-bedrock`).
 ---
 
 # Architect for Startups
@@ -68,6 +68,7 @@ guidance.
 
 - [NoSQL (when access patterns are clear)](references/dynamodb.md) —
 - [Relational databases (when you need SQL)](references/rds-aurora.md)
+- [Database depth beyond the default pick](../databases-for-startups/SKILL.md): choosing between engines, HA and DR, Serverless v2 scaling and auto-pause, vector search, connection pooling, migrations, upgrades and performance. Load the `databases-for-startups` skill for these instead of answering from the two files above.
 - [Object storage](references/s3.md)
 
 ### Networking & Delivery

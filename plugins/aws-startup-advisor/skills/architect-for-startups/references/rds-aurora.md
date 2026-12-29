@@ -1,23 +1,25 @@
 # RDS & Aurora — Startup-Specific Guidance
 
+This file covers the default relational pick. For database questions beyond it (choosing between engines, HA and DR, Serverless v2 scaling and auto-pause, vector search, connection pooling, migrations, upgrades, performance tuning), load the [`databases-for-startups`](../../databases-for-startups/SKILL.md) skill.
+
 ## The Startup Database Decision
 
 **PostgreSQL on Aurora Serverless v2 is the default database for startups.** It gives you:
 
 - Familiar SQL with full query flexibility (critical when access patterns are unknown)
-- Scale-to-near-zero (0.5 ACU minimum = ~$44/month)
+- Scale to zero: with a 0 ACU minimum, an idle instance auto-pauses and you pay only for storage. While it runs, the 0.5 ACU floor costs ~$44/month
 - Auto-scaling during traffic spikes without capacity planning
 - No DBA required until Series B
 
 **Use plain RDS (not Aurora) when:**
 
-- Budget is extremely tight — `db.t4g.micro` RDS PostgreSQL costs ~$12/month vs Aurora's $44/month minimum
+- The database is always connected, so it never pauses, and budget is extremely tight: `db.t4g.micro` RDS PostgreSQL costs ~$12/month vs ~$44/month for Aurora Serverless v2 running at 0.5 ACU
 - You need Oracle or SQL Server (Aurora doesn't support these)
 - Your database will stay small (<50GB) with low connection counts
 
 ## Startup Cost Traps
 
-1. **Aurora Serverless v2 minimum ACU cost**: Even "scaled to zero" isn't zero — minimum is 0.5 ACU = ~$44/month. For a side project or internal tool, plain RDS `db.t4g.micro` at $12/month is 4x cheaper. Use Aurora Serverless v2 when the auto-scaling justifies the minimum.
+1. **Paying the 0.5 ACU floor on databases that sit idle**: a 0.5 ACU minimum bills ~$44/month whether or not anyone connects. Set the minimum to 0 ACU and each instance auto-pauses after 5 idle minutes (configurable up to a day), with no instance-capacity charge while paused; storage is still billed. Auto-pause needs Aurora PostgreSQL 16.3, 15.7, 14.12 or 13.15 or later, or Aurora MySQL 3.08.0 or later. Any open user connection keeps the instance awake, and so does RDS Proxy, logical replication or being a Global Database primary. That makes 0 ACU the right floor for dev, staging, preview and internal-tool databases. A production database behind an app server with a connection pool never pauses, so it pays the 0.5 ACU floor, and there RDS `db.t4g.micro` at ~$12/month is cheaper. Resume takes up to about 15 seconds (budget 15-30), so set client connect timeouts above 15 seconds with retries. See [Aurora Serverless v2 auto-pause](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2-auto-pause.html).
 
 2. **Multi-AZ on day one**: Multi-AZ doubles your database cost. At pre-PMF with no revenue, single-AZ + automated daily snapshots is an acceptable risk. Your "HA plan" is: restore from snapshot (10-30 min downtime). Add Multi-AZ when you have paying customers with uptime expectations.
 
@@ -25,7 +27,7 @@
 
 4. **Oversized instances "for headroom"**: Startups provision `db.r6g.large` ($140/month) when `db.t4g.medium` ($48/month) with 2 vCPU/4GB handles their workload fine. Start with the smallest `t4g` class that has enough memory for your working set. Upsize takes <10 minutes with minimal downtime.
 
-5. **Read replicas before you need them**: Each Aurora read replica adds ~$44/month minimum. Don't add replicas until: (a) you've confirmed reads are the bottleneck via Performance Insights, and (b) your read traffic exceeds what the writer can handle. Most startups need 0 read replicas until post-Series A.
+5. **Read replicas before you need them**: Each Aurora Serverless v2 reader adds ~$44/month while it runs at the 0.5 ACU floor. Don't add replicas until: (a) you've confirmed reads are the bottleneck via Performance Insights, and (b) your read traffic exceeds what the writer can handle. Most startups need 0 read replicas until post-Series A.
 
 6. **Snapshot retention at 35 days**: Default is 7 days, but teams set 35 days "for safety." At 100GB database, that's ~$23/month in backup storage vs ~$5/month for 7 days. Right-size retention to your actual compliance needs.
 
@@ -33,7 +35,8 @@
 
 ### Pre-PMF (minimal spend, maximum flexibility)
 
-- **RDS PostgreSQL `db.t4g.micro`** (~$12/month) OR **Aurora Serverless v2** (0.5 ACU, ~$44/month)
+- **RDS PostgreSQL `db.t4g.micro`** (~$12/month) for an always-connected production database, OR **Aurora Serverless v2** with a 0 ACU minimum (storage only while paused, ~$44/month for each month it runs continuously at 0.5 ACU)
+- Non-production databases (dev, staging, preview branches): Aurora Serverless v2 at a 0 ACU minimum, so they cost storage only while idle
 - Single-AZ, automated daily snapshots
 - `gp3` storage (20GB minimum, auto-extends)
 - No read replicas, no RDS Proxy
@@ -58,7 +61,7 @@
 
 ## Counterintuitive Startup Advice
 
-- **Start with RDS, not Aurora.** Aurora's $44/month minimum seems trivial, but at pre-PMF you might have 5 services each needing a database. 5 × $44 = $220/month. 5 × RDS `db.t4g.micro` = $60/month. Migrate to Aurora when a specific database needs auto-scaling storage or high availability.
+- **Match the floor to whether the database ever goes idle.** At pre-PMF you might have 5 services each needing a database. If all 5 stay connected around the clock, 5 × Aurora at 0.5 ACU = $220/month vs 5 × RDS `db.t4g.micro` = $60/month, so start with RDS and move a database to Aurora when it needs auto-scaling or high availability. If most of them are dev, staging or internal tools that sit idle, Aurora Serverless v2 at a 0 ACU minimum costs storage only while paused and undercuts RDS, which bills every hour it runs.
 
 - **PostgreSQL, always PostgreSQL.** Even if your team knows MySQL better. PostgreSQL has: better JSON support (replace MongoDB), full-text search (replace Elasticsearch for simple cases), PostGIS (location queries), and a richer extension ecosystem. This flexibility reduces the number of databases you need.
 

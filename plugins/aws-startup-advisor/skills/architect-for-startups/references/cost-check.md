@@ -61,7 +61,7 @@ If your architecture costs >$100/mo at zero customers, justify every dollar:
 
 - $16/mo ALB: Do you need it, or can Lambda + API Gateway work?
 - $32/mo NAT Gateway: Do you actually need private subnet egress?
-- $43/mo Aurora Serverless v2 minimum: Is RDS t4g.micro ($12/mo) sufficient?
+- $43/mo Aurora Serverless v2 at a 0.5 ACU floor: Does the database go idle (dev, staging, internal tools)? Set a 0 ACU minimum. Is it always connected? Is RDS t4g.micro ($12/mo) sufficient?
 - $7/mo per VPC endpoint: Can you use public endpoints with IAM auth instead?
 
 ## When to Invest in Cost Optimization
