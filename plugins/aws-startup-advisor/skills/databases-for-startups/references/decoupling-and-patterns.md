@@ -55,7 +55,7 @@ Aurora DSQL is AWS's distributed, serverless PostgreSQL-compatible database desi
 ### Missing features
 
 - No PostgreSQL logical replication (WAL streaming). Zero-ETL integrations and any CDC tool that relies on PostgreSQL logical replication (pglogical, Debezium's PG connector, or other subscribers) will not work. Use DSQL's native CDC instead.
-- No triggers. Move trigger logic into the application layer or an event-driven flow (EventBridge, Lambda).
+- No event triggers (`CREATE EVENT TRIGGER` on DDL) and no `ON TRUNCATE` triggers. Row and statement triggers on `INSERT`, `UPDATE` and `DELETE` are supported; see below.
 - No temporary tables. Use CTEs, subqueries, or regular tables with unique names plus cleanup logic.
 - No `TRUNCATE`. Use `DELETE FROM`, or `DROP TABLE` plus `CREATE TABLE`.
 - No extensions, so no pgvector, no pg_partman, no pg_cron, no postgres_fdw.
@@ -82,6 +82,22 @@ Previously listed here as missing. `CREATE FUNCTION`, `CREATE PROCEDURE`, `CALL`
 `ALTER FUNCTION` supports only `RENAME TO`, `OWNER TO` and `SET SCHEMA`.
 
 **Caveat on sources.** The [DSQL SQL Dialect blog](https://aws.amazon.com/blogs/database/dsql-sql-dialect-how-amazon-aurora-dsql-differs-from-single-instance-postgresql/) still lists PL/pgSQL under "Procedural logic, unsupported". It predates the launch. The release notes, the PL/pgSQL user guide page, the What's New post and the supported-SQL table all say supported. Prefer the release notes over any blog for DSQL feature status.
+
+### Triggers, supported since 18 December 2026
+
+Previously listed here as missing. DSQL supports `BEFORE`, `AFTER` and `INSTEAD OF` triggers, row-level and statement-level, on `INSERT`, `UPDATE` and `DELETE`, with `WHEN` conditions, `UPDATE OF` column lists, transition tables (`REFERENCING OLD TABLE` / `NEW TABLE`) and constraint triggers deferrable to commit. `CREATE OR REPLACE TRIGGER`, `ALTER TRIGGER ... RENAME`, `ALTER TABLE ... ENABLE | DISABLE TRIGGER` and `DROP TRIGGER` all work. All Regions, no extra charge.
+
+| Not supported | Use instead |
+|---|---|
+| Trigger functions in C | PL/pgSQL trigger functions |
+| `ON TRUNCATE` triggers (`TRUNCATE` itself is unsupported) | `DELETE` triggers |
+| Event triggers on DDL (`CREATE EVENT TRIGGER`) | Track schema changes in the migration tool |
+
+**Ordering differs from PostgreSQL.** DSQL checks primary key and unique constraints at the end of the statement, and foreign keys after the statement's `AFTER` triggers (at commit when deferred). A row-level `AFTER` trigger can therefore run for a row that a constraint later rejects. The statement still fails and writes nothing, but if the trigger function raises an error first, the client gets that error instead of `23505` or `23503`. Applications that branch on those codes must also handle errors raised from trigger functions. `RAISE NOTICE` output already sent and `nextval()` values consumed are not rolled back.
+
+Triggers inherit the PL/pgSQL carve-outs above, so a trigger function cannot trap errors with `EXCEPTION`.
+
+See [Triggers in Aurora DSQL](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/working-with-triggers.html).
 
 ### Supported — formerly documented here as missing
 
@@ -199,27 +215,28 @@ Free tier: first 100,000 DPU and 1 GB storage per month. DSQL usage is eligible 
 
 ### When DSQL is appropriate
 
-Transactional CRUD workloads that want zero infrastructure management, horizontal write scale, or multi-Region active-active writes, and whose schema fits the surface above. Foreign keys, views, sequences, JSONB, joins and PL/pgSQL are all available, so "simple CRUD only" badly understates it. The real constraints are extensions, triggers, transaction size and OCC retry handling.
+Transactional CRUD workloads that want zero infrastructure management, horizontal write scale, or multi-Region active-active writes, and whose schema fits the surface above. Foreign keys, views, sequences, JSONB, joins, PL/pgSQL and triggers are all available, so "simple CRUD only" badly understates it. The real constraints are extensions, transaction size, OCC retry handling, and the absence of WAL-based logical replication.
 
 Two requirements DSQL answers that provisioned Aurora cannot, and they come up together: **no single writer** (writes distribute with no designated writer) and **no engine version to upgrade** (serverless, so no major-version upgrade downtime). When a customer names either of those, DSQL is the answer and Aurora Global Database is not, because Global Database has one write Region.
 
 ### When DSQL is not appropriate
 
 - Workloads needing pgvector or any other extension
-- Workloads using triggers
-- Workloads needing WAL-based logical replication to downstream systems (native CDC to Kinesis may still cover the requirement)
+- Workloads using DDL event triggers or trigger functions written in C
+- Workloads needing WAL-based logical replication to downstream systems: Debezium, pglogical, Zero-ETL, or a vendor CDC tool that attaches to a replication slot. DSQL's native CDC publishes JSON records to Kinesis instead, so it covers the requirement only when the consumer can read from Kinesis
 - Bulk data loading that can't be chunked to 3,000 rows and 10 MiB per transaction
 - Temporary tables or custom composite types
 - Write paths that cannot be made idempotent, since OCC surfaces conflicts at commit and retry has to live in the application (PL/pgSQL `EXCEPTION` blocks are unavailable)
 - Workloads with large rows and many secondary indexes where the byte-metered write cost outruns provisioned Aurora. Model it; do not assume serverless is cheaper.
 
-**Feature status in this section was verified against the release notes on 24 November 2026.** DSQL ships compatibility changes most months, and three claims in the previous version of this file were already wrong (PL/pgSQL, intercontinental multi-Region, partial indexes). Check the release notes before telling a customer a feature is absent, and distrust blog posts for feature status: they are not revised when a gap closes.
+**Feature status in this section was verified against the release notes on 29 December 2026.** DSQL ships compatibility changes most months, and four claims in earlier versions of this file were wrong by the time they were read (PL/pgSQL, intercontinental multi-Region, partial indexes, triggers). Check the release notes before telling a customer a feature is absent, and distrust blog posts for feature status: they are not revised when a gap closes.
 
 References:
 
 - [Aurora DSQL release notes](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/release-notes.html) (check this first)
 - [Aurora DSQL supported SQL features](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/working-with-postgresql-compatibility-supported-sql-features.html)
 - [PL/pgSQL in Aurora DSQL](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/working-with-plpgsql.html)
+- [Triggers in Aurora DSQL](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/working-with-triggers.html)
 - [Aurora DSQL CREATE TABLE supported syntax](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/create-table-syntax-support.html)
 - [Aurora DSQL considerations](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/considerations.html)
 - [Aurora DSQL migrating from PostgreSQL](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/working-with-postgresql-compatibility-migration-guide.html)

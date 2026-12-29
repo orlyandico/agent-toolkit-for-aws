@@ -175,13 +175,13 @@ Availability SLA: 99.99% single-Region, 99.999% multi-Region. PostgreSQL 16 comp
 
 DSQL ships PostgreSQL compatibility continuously — check the [release notes](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/release-notes.html) before telling a user a feature is missing. Several widely-repeated DSQL limitations are no longer true.
 
-Still missing (verified against the release notes, 24 November 2026):
+Still missing (verified against the release notes, 29 December 2026):
 
 - No PostgreSQL extensions (no pgvector, PostGIS, pg_cron, postgres_fdw, etc.)
-- No triggers. Move trigger logic to the application layer or EventBridge
+- No DDL event triggers (`CREATE EVENT TRIGGER`), no `ON TRUNCATE` triggers, and no trigger functions in C. Row and statement triggers are supported (see below)
 - No temporary tables. Use CTEs, subqueries, or regular tables with cleanup logic
 - No `TRUNCATE`. Use `DELETE FROM`, or `DROP TABLE` plus `CREATE TABLE`
-- No PostgreSQL logical replication or WAL access, so zero-ETL integrations and WAL-based CDC tools (pglogical, Debezium's PG connector) do not work. Use DSQL's native CDC instead
+- No PostgreSQL logical replication or WAL access, so zero-ETL integrations and WAL-based CDC tools (pglogical, Debezium's PG connector, any vendor tool that attaches to a replication slot) do not work. DSQL has its own CDC, but it publishes JSON to Kinesis and does not speak the PostgreSQL replication protocol, so consumers must be built for Kinesis
 - No geometric types, no array column definitions, no `SERIAL`/`BIGSERIAL` (use `GENERATED ALWAYS AS IDENTITY` or `CREATE SEQUENCE` with `CACHE` 65536 or higher)
 - Single database per cluster (named `postgres`); use schemas or separate clusters for isolation
 - Fixed `C` collation, UTF-8 encoding, UTC system timezone
@@ -203,6 +203,7 @@ No longer limitations — do not repeat these:
 - **Sequences and identity columns are supported** (since Feb 2026), including `ADD GENERATED AS IDENTITY`. UUIDs are still the recommended primary key for write distribution
 - **JSON and JSONB are supported** (May/June 2026), with compression enabled by default
 - **PL/pgSQL is supported** (19 November 2026). `CREATE FUNCTION`, `CREATE PROCEDURE`, `CALL` and anonymous `DO` blocks, all `LANGUAGE plpgsql`, in every DSQL Region. Four carve-outs: no `BEGIN ... EXCEPTION ... END` error trapping, no explicit cursors (use `FOR ... IN query`), no `RAISE LOG`/`RAISE DEBUG`, and no system-reserved SQLSTATE codes in `RAISE`. `ALTER FUNCTION` supports only `RENAME TO`, `OWNER TO`, `SET SCHEMA`. The missing `EXCEPTION` block matters most: OCC retry cannot be handled inside a procedure
+- **Triggers are supported** (18 December 2026). `BEFORE`, `AFTER` and `INSTEAD OF`; row and statement level; `WHEN` conditions, `UPDATE OF` column lists, transition tables, and constraint triggers deferrable to commit. Trigger functions are PL/pgSQL only, so the PL/pgSQL carve-outs apply. Constraint checks run after `AFTER` triggers, so an app that branches on `23505`/`23503` must also handle errors raised inside trigger functions. See [Triggers in Aurora DSQL](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/working-with-triggers.html)
 - **Multi-Region clusters can span continents** (18 November 2026). Two active peer Regions plus a witness, chosen from any Regions supporting multi-Region clusters. A US plus EU active-active pair is possible; earlier guidance saying otherwise is wrong
 - **Audit logging** (18 November 2026). DDL, DML, DCL and `SELECT` with statement text, bind parameters, PostgreSQL role and IAM identity, timestamp, table and transaction ID, as JSON to S3 via CloudWatch Vended Logs. One SQL setting, no pipeline. $0.05/GB to S3 plus DPU plus S3 charges. This is the answer for regulated customers asking about database audit trails
 - **Up to 50% higher write throughput** (19 November 2026), automatic and free on new and existing clusters. Largest gains on ascending primary keys (up to 200% more inserts/sec on a time-keyed audit table in AWS internal testing). Read this as better tolerance of ascending keys, not a change of recommendation: random keys are still documented as better for high write volumes
@@ -225,14 +226,15 @@ Regions: 20 Regions for single-Region clusters as of late 2026. Verify current c
 
 What to tell startups:
 
-- "Generous free tier, scales to zero, and the PostgreSQL feature gap narrowed a lot through 2026: foreign keys, views, sequences, JSONB and PL/pgSQL are all supported now. The remaining blockers are extensions (no pgvector), triggers, and the 3,000-row-per-transaction write limit."
-- "Start with Aurora PostgreSQL Serverless v2 in a single region. Consider DSQL when you want multi-region active-active writes with strong consistency, or want zero infrastructure decisions." (This is a default, not a hard rule — if the user names no feature outside DSQL's surface and wants minimal ops, DSQL is a legitimate first choice.)
-- "Check whether your ORM emits triggers or loads extensions. Foreign keys, sequences and PL/pgSQL are fine now; DSQL has first-party adapters for Drizzle, Prisma, SQLAlchemy, Tortoise, Flyway and Hibernate/JDBC, several with opt-in OCC retry built in."
+- "Generous free tier, scales to zero, and the PostgreSQL feature gap narrowed a lot through 2026: foreign keys, views, sequences, JSONB, PL/pgSQL and triggers are all supported now. The remaining blockers are extensions (no pgvector), the 3,000-row-per-transaction write limit, optimistic concurrency, and no WAL-based replication."
+- Choosing between DSQL and Aurora PostgreSQL serverless turns on the founder's preference and the team's PostgreSQL habits more than on features. Use the test in `decision-matrix.md`, "Aurora PostgreSQL serverless or Aurora DSQL".
+- "Check whether your ORM loads extensions or runs several DDL statements in one migration transaction. Foreign keys, sequences, PL/pgSQL and triggers are fine now; DSQL has first-party adapters for Drizzle, Prisma, SQLAlchemy, Tortoise, Flyway and Hibernate/JDBC, several with opt-in OCC retry built in."
 
 When NOT to recommend:
 
 - Apps needing pgvector or any other extension → Aurora PostgreSQL
-- Apps relying on triggers or PL/pgSQL → Aurora PostgreSQL, or refactor that logic into the app
+- Apps relying on DDL event triggers, PL/pgSQL `EXCEPTION` blocks or cursors → Aurora PostgreSQL, or refactor that logic into the app
+- Apps feeding Debezium, pglogical, Zero-ETL or another consumer of PostgreSQL logical replication → Aurora PostgreSQL
 - Bulk-load-heavy workloads that can't chunk to 3,000 rows per transaction
 - Read-heavy global apps → Aurora Global Database with read replicas is sufficient
 

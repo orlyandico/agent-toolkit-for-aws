@@ -26,7 +26,7 @@ The full catalog of the aws-startup-advisor skills, what each one reads and writ
 | 18 | `claude-apps-to-bedrock` | Moves the Claude apps a team uses, Claude Desktop and Claude Code, from Anthropic direct to Claude on Amazon Bedrock without losing claude.ai history. Guides an individual, an IT admin rolling out with Jamf or Intune, or a user on a managed computer. No application code changes; for those use `llm-to-bedrock` | [SKILL.md](../skills/claude-apps-to-bedrock/SKILL.md) |
 | 19 | `monetize-for-startups` | Decides when and how a founder should start charging their app's users, adds what's known about the startup, and hands off to `aws-app-monetization` | [SKILL.md](../skills/monetize-for-startups/SKILL.md) |
 | 20 | `bedrock-model-access-for-startups` | Requests Amazon Bedrock model access for a startup's AWS account from the coding agent: confirms the signed-in account, asks for standard or all models, submits only after the founder says yes, and reports the request's status. After approval, offers Anthropic's one-time use case step for older Claude models and a first model call | [SKILL.md](../skills/bedrock-model-access-for-startups/SKILL.md) |
-| 21 | `databases-for-startups` | Picks the AWS database for what a founder is building, with a ballpark monthly cost, a growth path and an availability recommendation. Also answers questions about a database already running on AWS: cost, HA and DR, Aurora Serverless v2 scaling and auto-pause, vector search, connection pooling, tuning, upgrades, and migrating to Aurora or RDS. Advice only | [SKILL.md](../skills/databases-for-startups/SKILL.md) |
+| 21 | `databases-for-startups` | Picks the AWS database for what a founder is building, with a ballpark monthly cost, a growth path and an availability recommendation. Also answers questions about a database already running on AWS: cost, HA and DR, Aurora serverless (formerly Serverless v2) scaling and auto-pause, vector search, connection pooling, tuning, upgrades, and migrating to Aurora or RDS. Advice only | [SKILL.md](../skills/databases-for-startups/SKILL.md) |
 
 `contextual-offers-for-startups` is consulted by the other skills rather than invoked directly: it runs only after a recommendation, plan, or build is already final, and it never influences the technical advice.
 
@@ -66,17 +66,18 @@ The `databases-for-startups` skill answers "what database should I use?" for a s
 
 ### How It Works
 
-- **Reference files first** — Before answering, the skill reads the reference file for the topic: the decision matrix by app type, Aurora architecture and Serverless v2, cost, HA and DR, connectivity, vectors and AI, multi-tenant design, performance, upgrades, or one of the migration guides. The files record launches and limits that postdate most models, such as Aurora Serverless v2 scaling to 0 ACU with auto-pause, and they win when they disagree with what the model remembers. The AWS documentation tools fill gaps the files do not cover.
-- **One recommendation** — It asks one or two questions about the app, then picks a single database and says why, instead of listing options. When the founder doesn't know yet, it starts them on Aurora PostgreSQL Serverless v2.
+- **Reference files first** — Before answering, the skill reads the reference file for the topic: the decision matrix by app type, Aurora architecture and Aurora serverless, cost, HA and DR, connectivity, vectors and AI, multi-tenant design, performance, upgrades, or one of the migration guides. The files record launches and limits that postdate most models, such as Aurora serverless scaling to 0 ACU with auto-pause, and they win when they disagree with what the model remembers. The AWS documentation tools fill gaps the files do not cover.
+- **One recommendation** — It asks one or two questions about the app, then picks a single database and says why, instead of listing options. For relational apps it chooses between Aurora PostgreSQL serverless and Aurora DSQL by the founder's preference and the team's PostgreSQL experience, then by features. A team at home in the PostgreSQL ecosystem, or moving from Supabase or Neon, is pointed to Aurora PostgreSQL.
 - **Cost and growth path** — Each recommendation carries a ballpark monthly cost and the signal for each later addition: a read replica, a cache, Multi-AZ, a second database.
 - **Fits with architecture advice** — `architect-for-startups` keeps the whole-stack view and stage framing, and hands database-only questions to this skill. Moving a database off Azure, Google Cloud, Heroku or Render as part of a migration stays with the migration skills.
+- **Hands off to aws-core for building and deep operations** — Creating or changing a database, DynamoDB data-model design, detailed cost estimates, connectivity errors, and engines the reference files do not cover go to `aws-core:aws-database` and its service skills. It uses an installed copy first, otherwise the AWS MCP Server catalog, otherwise it recommends installing `aws-core` and answers what its own files cover. This plugin ships no copy of those skills.
 - **Advice, not edits** — It never creates, modifies or deletes cloud resources.
 
 ### Examples
 
 - "I'm building a SaaS project management tool. What database should I use on AWS?"
 - "I'm building a RAG chatbot that needs to search documents. What database should I use?"
-- "I'm running Aurora PostgreSQL Serverless v2 with a single writer. Is my database highly available?"
+- "I'm running Aurora PostgreSQL serverless with a single writer. Is my database highly available?"
 - "Lambda is exhausting connections to Aurora PostgreSQL when it scales up. What should I do?"
 - "My Aurora I/O costs are about 30% of my Aurora bill. Should I switch to I/O-Optimized?"
 
