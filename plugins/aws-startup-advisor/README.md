@@ -47,7 +47,7 @@ Sign in with IAM Identity Center, an AWS CLI profile, or access keys; a read-onl
 npx skills add aws/agent-toolkit-for-aws/plugins/aws-startup-advisor/skills --skill '*'
 ```
 
-Install all 20 skills together rather than a subset. The skills call each other at run time, and a partial install stops at the first missing piece:
+Install all 21 skills together rather than a subset. The skills call each other at run time, and a partial install stops at the first missing piece:
 
 | If you install | You also need | Otherwise |
 | --- | --- | --- |
@@ -68,6 +68,7 @@ One line per skill. The [skill reference](docs/skills.md) has what each one read
 | Skill | What it does | Try |
 | --- | --- | --- |
 | [`architect-for-startups`](skills/architect-for-startups/SKILL.md) | Stage-aware AWS architecture advice tuned to team size, runway, and credits; reviews, no code changes | "Review our architecture before Series A diligence" |
+| [`databases-for-startups`](skills/databases-for-startups/SKILL.md) | Picks your AWS database with a monthly cost and growth path; HA, cost, scaling, tuning, upgrades and migrations for databases you already run | "What database should I use for a SaaS on AWS?" |
 | [`start-building-for-startups`](skills/start-building-for-startups/SKILL.md) | Guided discovery, then writes an AWS scaffold and implementation into your project | "Scaffold an AWS project for a multi-tenant SaaS MVP" |
 | [`agent-advisor`](skills/agent-advisor/SKILL.md) | Picks a runtime for AI agents (AgentCore, ECS, EKS, Lambda), plans their migration, builds a runnable POC | "Which runtime should I use for my agent?" |
 | [`tf-best-practices`](skills/tf-best-practices/SKILL.md) | Terraform authoring rules and a read-only policy gate over generated Terraform | used by the migration skills |

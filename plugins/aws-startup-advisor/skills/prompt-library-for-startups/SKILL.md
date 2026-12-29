@@ -76,7 +76,7 @@ For migration intent, route to the matching migration skill in this plugin: **`g
 | _"Manage / request service quotas"_                  | Downloadable: Service Quota Agent                                                      |
 | _"Which Bedrock model is available in which region"_ | Downloadable: Bedrock Model Availability Agent                                         |
 | _"Build a Strands agent and deploy it to AgentCore"_ | Downloadable: Kiro Strands AgentCore Agent                                             |
-| _"Which AWS database should I use"_                  | `architect-for-startups` skill (sibling in this plugin)                                |
+| _"Which AWS database should I use"_                  | `databases-for-startups` skill (sibling in this plugin)                                |
 
 For anything else, filter `references/prompt-library.md` by keyword. If nothing matches, the prompt may still exist in the full library: say this plugin carries a subset and point the user to <https://startups.aws.com/prompt-library>. Do not say no such prompt exists.
 

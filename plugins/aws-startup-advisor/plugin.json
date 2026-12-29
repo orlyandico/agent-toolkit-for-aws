@@ -99,7 +99,19 @@
     "release-readiness",
     "on-call",
     "render",
-    "render-to-aws"
+    "render-to-aws",
+    "database",
+    "database-selection",
+    "which-database",
+    "dynamodb",
+    "aurora-serverless",
+    "pgvector",
+    "vector-database",
+    "high-availability",
+    "disaster-recovery",
+    "rds-proxy",
+    "database-migration",
+    "database-upgrade"
   ],
   "extensions": {
     "com.anthropic.claude-code": {
