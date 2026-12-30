@@ -2,7 +2,7 @@
 
 RDS to Aurora migration, cross-account MariaDB/MySQL migration, PostgreSQL version upgrades.
 
-## 8. RDS to Aurora migration paths
+## 1. RDS to Aurora migration paths
 
 ### Option A: Snapshot migration (fastest)
 
@@ -117,7 +117,7 @@ References:
 - [Limitations of Multi-AZ DB clusters](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.Limitations.html)
 - [Replication with Multi-AZ DB clusters](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html)
 
-## 9. Cross-account RDS MariaDB/MySQL migration
+## 2. Cross-account RDS MariaDB/MySQL migration
 
 ### Recommended approach: snapshot + binlog replication
 
@@ -197,7 +197,7 @@ References:
 - [AWS Support Knowledge Center - Cross-Account RDS MySQL Migration](https://repost.aws/knowledge-center/rds-mysql-cross-region-replica)
 - [Using GTID-based replication with Aurora MySQL](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/mysql-replication-gtid.html)
 
-## 10. PostgreSQL version upgrade considerations
+## 3. PostgreSQL version upgrade considerations
 
 ### 13 to 14 (safe)
 

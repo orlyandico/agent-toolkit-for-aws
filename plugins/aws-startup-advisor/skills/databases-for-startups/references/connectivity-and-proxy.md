@@ -2,7 +2,7 @@
 
 RDS Proxy, read/write splitting, Lambda connection patterns, write forwarding (local and cross-region).
 
-## 7. RDS Proxy
+## 1. RDS Proxy
 
 **Stage gate.** Recommend RDS Proxy from Series A, and only for Lambda (or other short-lived compute) connecting to RDS or Aurora. Containers and app servers pool in the application (PgBouncer, HikariCP, the ORM's pool) at no cost. A proxy holds connections open, so an Aurora serverless instance behind it never auto-pauses.
 
@@ -87,16 +87,16 @@ References:
 - [Avoiding pinning](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy-pinning.html)
 - [RDS Proxy multiplexing for PostgreSQL Extended Query Protocol](https://aws.amazon.com/blogs/database/amazon-rds-proxy-multiplexing-support-for-postgresql-extended-query-protocol/)
 
-## 17. Read/write splitting
+## 2. Read/write splitting
 
-**Stage gate.** Split reads only after Performance Insights shows reads are the bottleneck and a reader exists, which for most startups is after Series A. Before that, the writer handles both.
+**Stage gate.** Split reads only after CloudWatch Database Insights shows reads are the bottleneck and a reader exists, which for most startups is after Series A. Before that, the writer handles both.
 
 Options, simplest first. None needs a third-party proxy in the data path:
 
 - **Application routing to the Aurora reader endpoint.** The app keeps two connection strings: the cluster endpoint for writes and the reader endpoint for reads. Most frameworks support it directly: Rails multiple databases, Django database routers, Prisma's read-replicas extension, SQLAlchemy with two engines. The reader endpoint load-balances connections across readers by DNS round-robin. Replica lag is typically under 100 ms, so route read-after-write paths (show the record a user just saved) to the writer.
 - **AWS Advanced JDBC Wrapper `readWriteSplitting` plugin** for Java. Connections marked `setReadOnly(true)` go to a reader, everything else to the writer, with failover handled by the same wrapper. Use its internal pool with read/write splitting, and watch Spring's `@Transactional(readOnly = true)`, which can switch connections constantly.
 - **RDS Proxy reader endpoints** when the app already uses RDS Proxy (Lambda). A read-only proxy endpoint routes to the cluster's readers; it needs at least one reader instance, or requests fail.
-- **Aurora PostgreSQL local write forwarding** (section 25) when the app can't be changed to use two endpoints: it connects to a reader and the reader forwards writes to the writer, at a latency cost per forwarded write and with SQL restrictions.
+- **Aurora PostgreSQL local write forwarding** (section 4) when the app can't be changed to use two endpoints: it connects to a reader and the reader forwards writes to the writer, at a latency cost per forwarded write and with SQL restrictions.
 
 For cross-Region reads on an Aurora Global Database, route at the application tier (for example Route 53 latency-based routing to each Region's reader endpoint) and send writes to the primary Region, or use Global Database write forwarding (`ha-and-dr.md`). This suits "same data everywhere" with one write Region. It does not suit data residency, where regional data must stay in its Region.
 
@@ -106,7 +106,7 @@ References:
 - [Unlock Aurora features with the AWS Advanced JDBC Wrapper](https://aws.amazon.com/blogs/database/unlock-amazon-auroras-advanced-features-with-standard-jdbc-driver-using-aws-advanced-jdbc-wrapper/)
 - [Configure AWS Advanced JDBC Wrapper connection pooling](https://aws.amazon.com/blogs/database/configure-aws-advanced-jdbc-wrapper-connection-pooling-with-the-assistant/)
 
-## 18. Lambda database patterns
+## 3. Lambda database patterns
 
 ### Connection pooling in Lambda
 
@@ -197,7 +197,7 @@ References:
 - [Lambda reserved concurrency](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)
 - [Error handling and automatic retries](https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html)
 
-## 25. Aurora PostgreSQL local write forwarding
+## 4. Aurora PostgreSQL local write forwarding
 
 ### What it does
 
@@ -284,7 +284,7 @@ CloudWatch metrics on each reader:
 - `AuroraForwardingReplicaCommitThroughput` — commits/sec in forwarded sessions
 - `AuroraForwardingReplicaErrorSessionsLimit` — sessions rejected due to max connections limit
 
-Wait events in Performance Insights / Database Insights:
+Wait events in CloudWatch Database Insights:
 
 - `IPC:AuroraWriteForwardExecute` — time waiting for forwarded DML to complete on writer
 - `IPC:AuroraWriteForwardConsistencyPoint` — time waiting for replication after a write (SESSION/GLOBAL)

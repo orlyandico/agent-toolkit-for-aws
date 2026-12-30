@@ -21,7 +21,7 @@ Architecture: Aurora Global Database topology
 └─────────────────────────┘                                └─────────────────────────┘
 ```
 
-## 27. Globally distributed identity with regionally constrained data
+## 1. Globally distributed identity with regionally constrained data
 
 ### Pattern
 
@@ -43,7 +43,7 @@ No single AWS reference architecture covers this end-to-end. The pattern is asse
 
 Aurora Global Database supports regional reads with a single write region. Write forwarding allows secondary regions to forward writes to the primary. This is not data residency: all data replicates to all regions. For true data residency, use independent regional clusters with no cross-region replication.
 
-**If the requirement is active-active multi-region writes, Global Database is the wrong answer and Aurora DSQL is the right one.** Global Database has exactly one write Region, and write forwarding pays the cross-region round trip on every write (roughly 20-30ms London to Dublin), so it suits infrequent writes and not sustained ingestion. Aurora DSQL has two active peer Regions that both accept writes with strong consistency, and since 18 November 2026 the peers can sit on different continents. The trade is DSQL's narrower feature surface and its optimistic concurrency model. See `decoupling-and-patterns.md` section 29.
+**If the requirement is active-active multi-region writes, Global Database is the wrong answer and Aurora DSQL is the right one.** Global Database has exactly one write Region, and write forwarding pays the cross-region round trip on every write (roughly 20-30ms London to Dublin), so it suits infrequent writes and not sustained ingestion. Aurora DSQL has two active peer Regions that both accept writes with strong consistency, and since 18 November 2026 the peers can sit on different continents. The trade is DSQL's narrower feature surface and its optimistic concurrency model. See `decoupling-and-patterns.md` section 2.
 
 DSQL multi-region is not data residency either, for the same reason: both active peers hold all the data. Independent regional clusters remain the residency answer on either engine.
 
@@ -56,7 +56,7 @@ References:
 - [Strategizing for global expansion — AWS Prescriptive Guidance](https://docs.aws.amazon.com/prescriptive-guidance/latest/privacy-reference-architecture/global-expansion.html)
 - [Aurora Global Database write forwarding](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-write-forwarding.html)
 
-## 28. Aurora Global Database architecture and operations
+## 2. Aurora Global Database architecture and operations
 
 ### How it works
 
@@ -346,7 +346,7 @@ References:
 - [Use Amazon Aurora Global Database to build resilient multi-Region applications](https://aws.amazon.com/blogs/database/use-amazon-aurora-global-database-to-build-resilient-multi-region-applications)
 - [Scale applications using multi-Region Amazon EKS and Amazon Aurora Global Database](https://aws.amazon.com/blogs/database/part-2-scale-applications-using-multi-region-amazon-eks-and-amazon-aurora-global-database/)
 
-## 31. FDW patterns with Aurora Global Database
+## 3. FDW patterns with Aurora Global Database
 
 ### Same-region FDWs via Global Database local readers
 
@@ -395,7 +395,7 @@ References:
 - [PostgreSQL CREATE FOREIGN TABLE](https://www.postgresql.org/docs/current/sql-createforeigntable.html)
 - [PostgreSQL materialised views](https://www.postgresql.org/docs/current/rules-materializedviews.html)
 
-## 32. Multi-region architecture: global identity with regional data
+## 4. Multi-region architecture: global identity with regional data
 
 ### Pattern
 
@@ -440,7 +440,7 @@ References:
 
 - [AWS — EU-US Data Privacy Framework](https://aws.amazon.com/compliance/eu-us-data-privacy-framework/)
 
-## 34. RDS Multi-AZ: instance deployment vs cluster deployment
+## 5. RDS Multi-AZ: instance deployment vs cluster deployment
 
 ### Multi-AZ DB instance deployment (one standby)
 

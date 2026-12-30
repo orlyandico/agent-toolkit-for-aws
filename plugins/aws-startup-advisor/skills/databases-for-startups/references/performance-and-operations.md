@@ -1,10 +1,10 @@
 # PostgreSQL Performance, Monitoring & Operations
 
-pg_stat_statements, Performance Insights, index management, table partitioning, JSONB/GIN indexes, schema change management, time-series patterns, CDC/logical replication.
+pg_stat_statements, CloudWatch Database Insights, index management, table partitioning, JSONB/GIN indexes, schema change management, time-series patterns, CDC/logical replication.
 
 **Glossary:** AAS = Average Active Sessions. CDC = Change Data Capture (streaming database changes to external systems). GIN = Generalised Inverted Index (PostgreSQL index type for JSONB and full-text search). MVCC = Multi-Version Concurrency Control. TPS = Transactions Per Second. WAL = Write-Ahead Log (PostgreSQL's mechanism for durability and replication).
 
-## 11. PostgreSQL performance analysis and query monitoring
+## 1. PostgreSQL performance analysis and query monitoring
 
 ### pg_stat_statements
 
@@ -19,9 +19,9 @@ LIMIT 20;
 
 Default `pg_stat_statements.max` is 5000. For high-volume environments, increase to 50000-100000 to capture more unique queries before eviction. Monitor `pg_stat_statements_info.dealloc` to detect evictions — if this value is zero, no statements have been missed.
 
-### Performance Insights
+### CloudWatch Database Insights
 
-Identifies top SQL queries consuming resources and visualises wait events. Free tier: 7 days of performance data history and 1M API requests/month.
+Identifies top SQL queries consuming resources and visualises wait events. Standard mode is free, with 7 days of performance data history. Advanced mode adds execution plans, on-demand analysis, lock diagnostics and fleet monitoring.
 
 Key metrics in the Top SQL tab:
 
@@ -123,7 +123,7 @@ ALTER ROLE app     SET lock_timeout = '200ms';
 
 **Suggested starting values**, from an Aurora ledger engagement with a hot-row contention profile: `lock_timeout` 100 to 500 ms so waiters fail fast rather than queue; `statement_timeout` derived from the workload's own p99 rather than a round number; `idle_in_transaction_session_timeout` low enough that a stalled client cannot hold a row lock. On a reader, set `statement_timeout` **below `max_standby_streaming_delay`** so a long query is cancelled on a predictable limit instead of by a replication conflict.
 
-**`deadlock_timeout` is a diagnostic lever, not a protective one.** `log_lock_waits` only fires after `deadlock_timeout`, which defaults to 1 second, so a 6 ms lock wait is never logged. Lower it to around 50 ms to make short waits visible for a sampling window. This is the fix for "Performance Insights only catches them now and then and `log_lock_waits` misses them entirely".
+**`deadlock_timeout` is a diagnostic lever, not a protective one.** `log_lock_waits` only fires after `deadlock_timeout`, which defaults to 1 second, so a 6 ms lock wait is never logged. Lower it to around 50 ms to make short waits visible for a sampling window. This is the fix for "Database Insights only catches them now and then and `log_lock_waits` misses them entirely".
 
 **A timeout without a retry policy converts a slow request into a failed one.** Pair every timeout with jittered exponential backoff and a retry cap, on lock timeout, serialisation failure and deadlock. That requires idempotency; if the workload already has idempotency keys the change is additive rather than a redesign. Raise this in the same breath as the timeouts, because adding them alone moves the symptom rather than removing it.
 
@@ -246,11 +246,10 @@ References:
 - [pg_stat_statements for Aurora PostgreSQL](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_PerfInsights.UsingDashboard.AnalyzeDBLoad.AdditionalMetrics.PostgreSQL.html)
 - [aurora_stat_statements function](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora_stat_statements.html)
 - [Using pgAudit](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Appendix.PostgreSQL.CommonDBATasks.pgaudit.html)
-- [Performance Insights](https://docs.aws.amazon.com/prescriptive-guidance/latest/amazon-rds-monitoring-alerting/performance-insights-tools.html)
 - [Monitoring Aurora with CloudWatch Database Insights](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_DatabaseInsights.html)
 - [Troubleshoot local storage issues in Aurora PostgreSQL](https://repost.aws/knowledge-center/postgresql-aurora-storage-issue)
 
-## 12. Index management
+## 2. Index management
 
 ### Creating indexes without blocking
 
@@ -312,7 +311,7 @@ References:
 
 - [Rebuilding indexes - AWS Prescriptive Guidance](https://docs.aws.amazon.com/prescriptive-guidance/latest/postgresql-maintenance-rds-aurora/reindex.html)
 
-## 13. Table partitioning
+## 3. Table partitioning
 
 ### Range partitioning by month
 
@@ -387,7 +386,7 @@ References:
 - [PostgreSQL table partitioning](https://www.postgresql.org/docs/current/ddl-partitioning.html)
 - [Managing partitions with pg_partman](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL_Partitions.html)
 
-## 15. JSONB with GIN indexes
+## 4. JSONB with GIN indexes
 
 For schema-flexible columns within PostgreSQL:
 
@@ -427,7 +426,7 @@ References:
 - [PostgreSQL JSONB data type](https://www.postgresql.org/docs/current/datatype-json.html)
 - [JSONB indexing with GIN](https://www.postgresql.org/docs/current/datatype-json.html#JSON-INDEXING)
 
-## 16. Schema change management with Liquibase
+## 5. Schema change management with Liquibase
 
 Liquibase provides database-independent schema change management with version control integration.
 
@@ -447,7 +446,7 @@ References:
 - [Integrate Amazon RDS schema changes into CI/CD pipelines with GitLab and Liquibase](https://aws.amazon.com/blogs/apn/how-to-integrate-amazon-rds-schema-changes-into-ci-cd-pipelines-with-gitlab-and-liquibase/)
 - [Liquibase removes database bottlenecks](https://aws.amazon.com/blogs/awsmarketplace/liquibase-removes-database-bottlenecks-for-faster-safer-database-releases/)
 
-## 30. Aurora PostgreSQL analytics offload
+## 6. Aurora PostgreSQL analytics offload
 
 ### Recommended: Aurora zero-ETL integration with Amazon Redshift
 
@@ -505,7 +504,7 @@ References:
 - [Setting up logical replication for Aurora PostgreSQL](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.Replication.Logical.Configure.html)
 - [Using pglogical to synchronise data across instances — Aurora](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Appendix.PostgreSQL.CommonDBATasks.pglogical.html)
 
-## 33. Time-series data in PostgreSQL with partitioning
+## 7. Time-series data in PostgreSQL with partitioning
 
 ### Capacity planning
 
@@ -532,7 +531,7 @@ If PostgreSQL partitioning starts struggling (query planning overhead with hundr
 - Native time-series functions (gap filling, interpolation, moving averages) needed at the database layer
 - Write throughput exceeds what a single Aurora cluster can handle (hundreds of thousands of inserts per second sustained)
 
-## 35. PostgreSQL logical replication for CDC
+## 8. PostgreSQL logical replication for CDC
 
 ### Physical vs logical replication
 
@@ -650,10 +649,10 @@ operation is checkpoint or WAL-segment flush activity, not a commit fsync.
 Also remember the window sets the resolution, so a "maximum" over 30 days is a
 30-minute average, which is sustained demand rather than a spike.
 
-**For engine-level commit behaviour you need Performance Insights.** The wait
+**For engine-level commit behaviour you need CloudWatch Database Insights.** The wait
 event is `IO:WALWrite`, documented as occurring "when the SQL session is waiting
 for the WAL data to complete writing to disk so that it can release the
-transaction's COMMIT call". Nothing in CloudWatch substitutes for it.
+transaction's COMMIT call". No CloudWatch metric substitutes for it.
 
 Before asking a customer to enable anything, check `monitoring_interval`.
 Enhanced Monitoring at 60 seconds publishes per-device `diskIO` records with
@@ -695,6 +694,6 @@ below 4 KB into single write operations, so the small-write path differs too.
 
 **The comparison has to be made at the engine level.** No metric is common to
 both architectures: `WriteLatencyLocalStorage` has no Aurora equivalent, because
-Aurora has no local NVMe in its commit path. Benchmark with Performance Insights
-enabled on both sides, not with CloudWatch, and enable it on the non-production
+Aurora has no local NVMe in its commit path. Benchmark with Database Insights wait events
+on both sides, not with CloudWatch metrics, and enable it on the non-production
 cluster at the same time as production so there is a like-for-like baseline.

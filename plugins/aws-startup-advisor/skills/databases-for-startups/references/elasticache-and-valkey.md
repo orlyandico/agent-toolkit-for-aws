@@ -2,7 +2,7 @@
 
 Durable ElastiCache for Valkey (Valkey 9.0+), Valkey as profile/session store, data tiering 5% threshold, MariaDB/MySQL query cache.
 
-## 20. MariaDB vs MySQL query cache
+## 1. MariaDB vs MySQL query cache
 
 ### Key findings
 
@@ -20,7 +20,7 @@ Durable ElastiCache for Valkey (Valkey 9.0+), Valkey as profile/session store, d
 
 Modern alternatives: application-level caching (Redis, Memcached) or ProxySQL.
 
-## 19a. Durable ElastiCache for Valkey (Valkey 9.0+)
+## 2. Durable ElastiCache for Valkey (Valkey 9.0+)
 
 ElastiCache for Valkey can be a durable data store, not only a cache. Durability writes every change to a Multi-AZ transaction log, so data survives a primary failure, a replica failure, or the loss of every node in a shard. Generally available since June 2026 on Valkey 9.0 and later, and since October 2026 it can be switched on or changed on an existing cluster (which needs encryption in transit enabled).
 
@@ -52,7 +52,7 @@ Reads stay in microseconds under every option. Primaries are strongly consistent
 
 Sources: [Durability in ElastiCache](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/durability.html), [Durability limitations](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Durability.Limitations.html), [Announcing durability for ElastiCache for Valkey](https://aws.amazon.com/blogs/database/announcing-durability-for-amazon-elasticache/), [Changing durability on existing clusters](https://aws.amazon.com/about-aws/whats-new/2026/10/elasticache-changing-durability/), [ElastiCache pricing](https://aws.amazon.com/elasticache/pricing/).
 
-## 21. ElastiCache Valkey as a profile/session store
+## 3. ElastiCache Valkey as a profile/session store
 
 ### When Valkey beats DynamoDB for profile stores
 
@@ -65,7 +65,7 @@ Example: 30M profiles at 3 KB, 10M DAU, hourly reads and writes.
 - DynamoDB provisioned (2× average, auto-scaling): ~$8,199/month. Writes dominate (3 WRU per 3 KB write).
 - ElastiCache Valkey r7g.4xlarge (2 nodes, Multi-AZ): ~$2,038/month on-demand.
 
-Valkey is 75% cheaper in this scenario. Without durability, if both nodes fail the data must be rehydrated from the source pipeline. On Valkey 9.0 and later, asynchronous durability removes that rebuild at no extra node cost, with up to 10 seconds of writes at risk (section 19a).
+Valkey is 75% cheaper in this scenario. Without durability, if both nodes fail the data must be rehydrated from the source pipeline. On Valkey 9.0 and later, asynchronous durability removes that rebuild at no extra node cost, with up to 10 seconds of writes at risk (section 2).
 
 ### Cluster mode: enable at creation
 
@@ -75,7 +75,7 @@ Recommendation: always create the cluster with cluster mode enabled, even with a
 
 Online resharding (adding/removing shards) works without downtime, though there is a brief performance dip during slot migration.
 
-## 26. ElastiCache data tiering
+## 4. ElastiCache data tiering
 
 ### How it works
 

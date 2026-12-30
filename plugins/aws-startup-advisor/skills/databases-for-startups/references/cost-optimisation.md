@@ -4,11 +4,11 @@ Database Savings Plans, Reserved Instances, ElastiCache pricing, S3 PUT cost tra
 
 **Note:** Pricing examples are shown in USD for the us-east-1 region. Costs vary by region and currency. Use the [AWS Pricing Calculator](https://calculator.aws) for region-specific estimates.
 
-**Aurora DSQL costing is in `decoupling-and-patterns.md`, section 29,** under "Billing: DPU and storage". It is kept with the rest of the DSQL material because the cost model and the feature constraints are the same conversation: DSQL meters bytes read and written, so index design and row size are cost levers, not just performance ones. Go there for the DPU formulas, the rounding floors, the rates, and what to ask a customer for before quoting.
+**Aurora DSQL costing is in `decoupling-and-patterns.md`, section 2,** under "Billing: DPU and storage". It is kept with the rest of the DSQL material because the cost model and the feature constraints are the same conversation: DSQL meters bytes read and written, so index design and row size are cost levers, not just performance ones. Go there for the DPU formulas, the rounding floors, the rates, and what to ask a customer for before quoting.
 
 **Pull rates from the API, not from memory.** `aws pricing get-products --service-code <code> --filters Type=TERM_MATCH,Field=regionCode,Value=<region>` returns current on-demand rates; the Savings Plans API returns the measured discount. Useful service codes: `AmazonRDS` (covers Aurora), `AuroraDSQL`, `AmazonDynamoDB`, `AmazonElastiCache`. Region differences routinely exceed generational differences: Aurora r8g per vCPU-hour runs $0.19750 in eu-west-1, $0.21000 in eu-west-2 and $0.21650 in eu-central-1, a 9.6% spread, against about 1% for an instance generation step. Check the region before optimising the instance family.
 
-## 6. Database Savings Plans
+## 1. Database Savings Plans
 
 **Stage gate.** Not at pre-revenue or seed: the usage baseline is unknown and credits cover on-demand. From Series A, buy after 3+ months of stable usage and cover 50-70% of the baseline, matching `architect-for-startups`. See the stage gates in `decision-matrix.md`.
 
@@ -49,7 +49,7 @@ References:
 - [Savings Plans FAQs](https://aws.amazon.com/savingsplans/faqs/)
 - [Savings Plans types](https://docs.aws.amazon.com/savingsplans/latest/userguide/plan-types.html)
 
-## 21. Cheapest Aurora configuration (scale-to-zero)
+## 2. Cheapest Aurora configuration (scale-to-zero)
 
 Aurora serverless supports a minimum ACU of 0, which enables auto-pause. When paused:
 
@@ -64,7 +64,7 @@ Constraints that prevent auto-pause: RDS Proxy connections, logical replication,
 
 For the absolute cheapest relational database on AWS regardless of engine, compare: Aurora serverless (0 ACU) vs RDS db.t4g.micro ($0.016/hour = ~$11.52/month always-on, no scale-to-zero). Aurora wins for workloads active <6 hours/day; RDS db.t4g.micro wins for always-on light workloads. A production database behind an app server with a connection pool counts as always-on even at low traffic, because the open connections stop the pause: there it pays the 0.5 ACU floor (about $44/month) and RDS `db.t4g.micro` is cheaper.
 
-## 21a. The gp3 baseline trap: do not assume 3,000 IOPS
+## 3. The gp3 baseline trap: do not assume 3,000 IOPS
 
 **For RDS gp3 volumes the free baseline depends on volume size, and the larger baseline is easy to mistake for provisioned capacity you are paying for.**
 
@@ -111,11 +111,11 @@ to 399 GiB the provisionable io1 range starts at **1,000 IOPS**, so 3,000 is not
 an engine minimum and dropping to 1,000 is a valid fallback when a storage-type
 change is blocked.
 
-The inverse error, a real io1 charge on a small Multi-AZ DB cluster volume mistaken for a sizing decision, is section 25.
+The inverse error, a real io1 charge on a small Multi-AZ DB cluster volume mistaken for a sizing decision, is section 8.
 
 A volume pinned near its ceiling during bursts is an Aurora argument that has nothing to do with cost: Aurora has no provisioned-IOPS setting and no per-volume ceiling to raise, because the cluster volume scales with the data.
 
-## 21b. Aurora Standard vs I/O-Optimized: the crossover calculation
+## 4. Aurora Standard vs I/O-Optimized: the crossover calculation
 
 I/O-Optimized removes I/O charges and raises storage and compute rates. The decision is arithmetic. Verified eu-west-1 list rates, Price List API, October 2026:
 
@@ -136,7 +136,7 @@ Two adjustments when using RDS metrics as a proxy. Aurora charges read I/O only 
 
 Cross-check against the rule of thumb: I/O-Optimized wins once I/O exceeds roughly 25% of total Aurora spend (storage + I/O + compute).
 
-## 22. S3 PUT cost trap for high-write workloads
+## 5. S3 PUT cost trap for high-write workloads
 
 S3 + CloudFront is a common pattern for serving static content at scale. It does not work for workloads that rewrite millions of objects frequently.
 
@@ -157,7 +157,7 @@ It does not work when:
 - Millions of objects are rewritten hourly or more frequently
 - The workload is write-heavy relative to reads
 
-## 23. CloudFront origins for database-backed content
+## 6. CloudFront origins for database-backed content
 
 CloudFront cannot query DynamoDB, ElastiCache, or any database directly. Serving database-backed content through CloudFront requires a compute origin:
 
@@ -172,7 +172,7 @@ S3 is the only AWS storage service that CloudFront can use as a native origin wi
 
 When comparing profile store options behind CloudFront, the compute origin cost applies equally to all database-backed options (DynamoDB, Valkey, Aurora, etc.) and is not a differentiator between them.
 
-## 24. Database Savings Plans vs Reserved Instances for ElastiCache
+## 7. Database Savings Plans vs Reserved Instances for ElastiCache
 
 ### Pricing API limitation
 
@@ -194,7 +194,7 @@ Reserved Instances offer deeper discounts but lock you to a specific instance ty
 
 Do not use the "up to 35%" headline figure in customer-facing cost estimates. Use the actual rate from calculator.aws for the specific instance type.
 
-## 25. The io1 inheritance trap on Multi-AZ DB clusters
+## 8. The io1 inheritance trap on Multi-AZ DB clusters
 
 Section 21a covers inventing phantom IOPS charges on large gp3 volumes. This is
 the complementary error in the other direction: a real and easily avoidable

@@ -36,7 +36,7 @@ This file covers the default relational pick. For database questions beyond it (
 
 4. **Oversized instances "for headroom"**: Startups provision `db.r6g.large` ($140/month) when `db.t4g.medium` ($48/month) with 2 vCPU/4GB handles their workload fine. Start with the smallest `t4g` class that has enough memory for your working set. Upsize takes <10 minutes with minimal downtime.
 
-5. **Read replicas before you need them**: Each Aurora serverless reader adds ~$44/month while it runs at the 0.5 ACU floor. Don't add replicas until: (a) you've confirmed reads are the bottleneck via Performance Insights, and (b) your read traffic exceeds what the writer can handle. Most startups need 0 read replicas until post-Series A.
+5. **Read replicas before you need them**: Each Aurora serverless reader adds ~$44/month while it runs at the 0.5 ACU floor. Don't add replicas until: (a) you've confirmed reads are the bottleneck via CloudWatch Database Insights, and (b) your read traffic exceeds what the writer can handle. Most startups need 0 read replicas until post-Series A.
 
 6. **Snapshot retention at 35 days**: Default is 7 days, but teams set 35 days "for safety." At 100GB database, that's ~$23/month in backup storage vs ~$5/month for 7 days. Right-size retention to your actual compliance needs.
 
@@ -57,7 +57,7 @@ This file covers the default relational pick. For database questions beyond it (
 
 - **Aurora serverless** with 0.5-8 ACU range (handles spikes without pre-provisioning)
 - Enable Multi-AZ (add one reader in a second AZ — doubles as HA AND read scaling)
-- Enable Performance Insights (free tier covers 7 days retention)
+- Enable CloudWatch Database Insights (Standard mode is free, with 7 days of history)
 - Add RDS Proxy only if using Lambda for API handlers
 - Enable deletion protection
 - Total cost: $100-300/month

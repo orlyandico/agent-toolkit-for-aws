@@ -2,7 +2,7 @@
 
 Tenancy model choice (pool with row-level security, bridge, silo), bin-packing, connection pool fragmentation, single-tenant restore, pglogical consolidation.
 
-## 19. Multi-tenant Aurora PostgreSQL
+## 1. Multi-tenant Aurora PostgreSQL
 
 ### Bin-packing effect
 
@@ -31,7 +31,7 @@ RLS means a query that forgets `WHERE tenant_id = ...` returns zero rows instead
 - Enable RLS and add `FORCE ROW LEVEL SECURITY` on every tenant table, so the policy also applies to the table owner. Connect the application as a role that does not own the tables, is not a superuser, and lacks `BYPASSRLS`, since those bypass every policy.
 - Write the policy against a session setting, for example `USING (tenant_id = current_setting('app.tenant_id')::uuid)`, with a matching `WITH CHECK` so a write cannot move a row to another tenant.
 - Take the tenant ID from a verified token claim, never from a header, path or body field the client controls.
-- Set it per transaction with `SET LOCAL app.tenant_id = ...`. `SET LOCAL` leaves no session state, so it does not pin RDS Proxy and does not leak between pooled connections. A plain `SET` pins RDS Proxy for the life of the connection (`connectivity-and-proxy.md` section 7).
+- Set it per transaction with `SET LOCAL app.tenant_id = ...`. `SET LOCAL` leaves no session state, so it does not pin RDS Proxy and does not leak between pooled connections. A plain `SET` pins RDS Proxy for the life of the connection (`connectivity-and-proxy.md` section 1).
 - Put `tenant_id` first in the primary key and the hot indexes, so every tenant-scoped query uses an index.
 - Test the negative case: tenant A's context querying tenant B's rows must return nothing. A test that only checks a tenant sees its own rows proves nothing.
 

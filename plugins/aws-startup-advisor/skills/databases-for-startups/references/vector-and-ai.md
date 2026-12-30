@@ -1,12 +1,12 @@
 # Vector Database & AI Use Cases on AWS
 
-Startup RAG path (Bedrock Knowledge Bases, S3 Vectors, pgvector, OpenSearch Serverless), vector database selection, pgvector quantisation, Aurora vs OpenSearch Service for vector workloads.
+Startup RAG path (Bedrock Knowledge Bases, S3 Vectors, pgvector, DynamoDB vector indexes, OpenSearch Serverless), vector database selection, pgvector quantisation, Aurora vs OpenSearch Service for vector workloads.
 
 **Glossary:** HNSW = Hierarchical Navigable Small World (a graph-based algorithm for approximate nearest neighbour search). halfvec = half-precision 16-bit float vector type in pgvector. QPS = Queries Per Second. Recall = the proportion of true nearest neighbours returned by an approximate search (1.0 = perfect). IVF = Inverted File Index (a partition-based vector index algorithm).
 
-## 0. Startup path for RAG and semantic search
+## 1. Startup path for RAG and semantic search
 
-Start here for a startup building RAG or semantic search. This matches `architect-for-startups` (its Bedrock guide): add a vector store only when the volume calls for one, and let Amazon Bedrock Knowledge Bases do the retrieval plumbing. Sections 1 and 2 are for scale and for teams running vectors themselves.
+Start here for a startup building RAG or semantic search. This matches `architect-for-startups` (its Bedrock guide): add a vector store only when the volume calls for one, and let Amazon Bedrock Knowledge Bases do the retrieval plumbing. Sections 2 to 4 are for scale and for teams running vectors themselves.
 
 **Step 1: do you need a vector store yet?** Under about 1,000 queries a month, skip it and put the documents in the prompt. Move to RAG when the source documents exceed about 50K tokens in total, change weekly or more often, need citations in the answer, or form several separate collections.
 
@@ -20,11 +20,13 @@ Start here for a startup building RAG or semantic search. This matches `architec
 
 S3 Vectors limits to state when recommending it: semantic search only, no hybrid search; up to 1 KB of custom metadata and 35 metadata keys per vector when used with Knowledge Bases, which hierarchical chunking with high token counts can exceed; floating-point embeddings only, no binary vectors.
 
+**The app already runs on DynamoDB: keep the embeddings on the items.** DynamoDB vector indexes, generally available since August 2026, store embeddings as an attribute of the existing items and answer similarity searches through the `SearchVectors` API, with single-digit millisecond latency at 99%+ recall and filters on other attributes. There is no second store and no replication pipeline to keep in sync. The app calls `SearchVectors` itself, so the chunking and embedding that a Knowledge Base would do are the founder's code. See section 2 for the details and limits.
+
 **Do not start a proof of concept on OpenSearch Serverless.** A collection group with a minimum OCU setting above zero bills that capacity whether or not anyone queries it. Check the current minimums and whether the collection group type allows a minimum of 0 before quoting a cost.
 
 Sources: [Using S3 Vectors with Amazon Bedrock Knowledge Bases](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-bedrock-kb.html), [Prerequisites for a knowledge base vector store](https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-setup.html), [S3 Vectors generally available](https://aws.amazon.com/about-aws/whats-new/2025/12/amazon-s3-vectors-generally-available/), [OpenSearch Serverless capacity limits](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-scaling.html).
 
-## 1. Vector database selection
+## 2. Vector database selection
 
 ### Decision tree
 
@@ -34,7 +36,7 @@ When selecting a vector database on AWS, follow this sequence:
 
 2. If the current database doesn't support vectors, or testing reveals gaps, select based on primary data structure:
    - Structured/relational data: Aurora PostgreSQL or Amazon RDS for PostgreSQL with pgvector
-   - Key-value pairs: DynamoDB + Amazon OpenSearch Service
+   - Key-value pairs: DynamoDB vector indexes
    - Object data (PDFs, documents, audio, video): DocumentDB
    - JSON documents: DocumentDB
    - Graph data: Neptune Analytics
@@ -96,6 +98,7 @@ Scaling depends on latency tolerance and concurrency:
 
 ### AWS databases with native vector search
 
+- Amazon DynamoDB (vector indexes, `SearchVectors` API)
 - Amazon Aurora PostgreSQL (pgvector extension)
 - Amazon RDS for PostgreSQL (pgvector extension)
 - Amazon DocumentDB (native HNSW and IVF indexing)
@@ -105,11 +108,25 @@ Scaling depends on latency tolerance and concurrency:
 - Amazon Neptune Analytics (native for graph)
 - Amazon S3 Vectors (vector buckets and indexes in S3; storage with similarity search, not a database)
 
+### DynamoDB vector indexes
+
+A vector index is a new index type on a DynamoDB table, created with `CreateTable` or `UpdateTable` (adding one to an existing table backfills it at no charge). Use it when the founder's data already lives in DynamoDB, or when the access patterns are key-based and similarity search is one more access pattern: product similarity, recommendations, agent memory, RAG over items the app already stores.
+
+- **Partition the index for scale.** An optional vector index partition key (one per index, low-to-medium cardinality such as tenant or category) scopes each search to one value, which cuts latency and cost and spreads throughput. Without one, every search reads the whole index, so latency and cost grow with it. Each partition key value is limited to 1 GBps of search and 10 MBps of vector writes by default.
+- **Inline filters** (up to 18 per index) are stored next to each vector so a filtered search skips non-matching vectors.
+- **Pricing.** On-demand capacity only, for the index and its table. Billed per byte of vector data written, per byte processed by searches, and per GB-month stored (at the table storage rate), with a 1 KB minimum per request. Estimate cost from the `VectorSearchRequestBytes` and `VectorWriteRequestBytes` a representative workload reports, not from the dimension count. Lower dimensions (256 or 512) and a narrow projection reduce all three charges.
+- **Eventually consistent.** Vectors are indexed asynchronously after the write, so a new item becomes searchable shortly after it is written. This holds on global tables too, including multi-Region strong consistency tables.
+- **Limits.** Up to 4,096 dimensions stored as 32-bit floats; up to 5 vector indexes per table by default (20 on request, counted against the global secondary index quota); at most 100 results per search and a 16 MB response with no pagination. The configuration (dimensions, distance function, projection, filters, partition key) cannot change after creation: create a new index instead. No `Query`, `Scan` or PartiQL on a vector index, and no fine-grained access control on `SearchVectors`.
+- **Watch existing indexes.** A global or local secondary index with `ProjectionType: ALL` starts copying the new vector attribute, which raises its storage and write cost. Project only what it needs.
+- **When to look elsewhere:** joins between embeddings and relational data (Aurora PostgreSQL with pgvector), hybrid keyword plus vector search (OpenSearch), or a managed RAG pipeline with no ingestion code (a Bedrock Knowledge Base on S3 Vectors or Aurora).
+
+Sources: [Using vector indexes in DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearch.html), [Requirements and limitations](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearch.Requirements.html), [Quotas](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/ServiceQuotas.html), [Monitoring vector index capacity](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/VectorSearchMonitoring.html), [Build semantic search with native vector support in DynamoDB](https://aws.amazon.com/blogs/database/build-semantic-search-with-native-vector-support-in-amazon-dynamodb/), [launch announcement](https://aws.amazon.com/about-aws/whats-new/2026/08/amazon-dynamodb-vector-search/).
+
 ### Encryption considerations
 
 Vector embeddings may encode sensitive information from source data. All AWS database services listed above support encryption at rest (enabled by default on Aurora, RDS, DynamoDB, and MemoryDB). For encryption in transit, enforce TLS/SSL on all client connections — use `sslmode=require` for PostgreSQL, enable in-transit encryption in cluster configuration for MemoryDB/ElastiCache, and enable node-to-node encryption for OpenSearch Service domains. For compliance requirements, use customer-managed KMS keys instead of AWS-managed keys.
 
-## 1b. pgvector quantisation types and recall impact
+## 3. pgvector quantisation types and recall impact
 
 ### Available types (pgvector 0.7.0+)
 
@@ -163,7 +180,7 @@ References:
 - [Supercharging vector search with pgvector 0.8.0 on Aurora PostgreSQL](https://aws.amazon.com/blogs/database/supercharging-vector-search-performance-and-relevance-with-pgvector-0-8-0-on-amazon-aurora-postgresql/)
 - [OpenSearch Service quantization techniques](https://aws.amazon.com/blogs/big-data/cost-optimized-vector-database-introduction-to-amazon-opensearch-service-quantization-techniques/)
 
-## 2. Aurora PostgreSQL vs OpenSearch Service for vector workloads
+## 4. Aurora PostgreSQL vs OpenSearch Service for vector workloads
 
 ### Working set sizing
 

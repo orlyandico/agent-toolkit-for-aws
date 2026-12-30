@@ -4,7 +4,7 @@ Foreign Data Wrappers, API abstraction, event-driven sync, Aurora DSQL limitatio
 
 **Glossary:** ACID = Atomicity, Consistency, Isolation, Durability (database transaction guarantees). CDC = Change Data Capture. CRUD = Create, Read, Update, Delete. FDW = Foreign Data Wrapper (PostgreSQL extension for querying remote databases). FK = Foreign Key. IOPS = Input/Output Operations Per Second. PL/pgSQL = PostgreSQL's built-in procedural language for stored functions. RAID 0 = disk striping without redundancy (performance optimisation). WAL = Write-Ahead Log.
 
-## 14. Database decoupling patterns
+## 1. Database decoupling patterns
 
 ### Foreign Data Wrappers (FDWs) - short-term
 
@@ -48,7 +48,7 @@ References:
 - [Invoking Lambda from Aurora PostgreSQL](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/PostgreSQL-Lambda.html)
 - [Lambda function and parameter reference](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/PostgreSQL-Lambda-functions.html)
 
-## 29. Aurora DSQL limitations
+## 2. Aurora DSQL limitations
 
 Aurora DSQL is AWS's distributed, serverless PostgreSQL-compatible database designed for multi-region active-active writes. It is PostgreSQL 16 compatible and the compatibility surface is widening steadily — check the [release notes](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/release-notes.html) before asserting that a feature is absent.
 
@@ -117,7 +117,7 @@ A multi-Region cluster is **two active peer Regions plus one witness Region**. B
 
 **Intercontinental peering is supported as of 18 November 2026.** An earlier version of this file said both Regions had to sit in the same Region set (North America / Asia Pacific / Europe). That restriction is gone: peer and witness can be chosen from any Region supporting multi-Region clusters, including Regions on different continents.
 
-**Multi-Region is not data residency.** Both active peers hold all the data by design. For a residency requirement, use independent single-Region clusters with no peering, the same conclusion as Aurora Global Database (see `ha-and-dr.md` section 27).
+**Multi-Region is not data residency.** Both active peers hold all the data by design. For a residency requirement, use independent single-Region clusters with no peering, the same conclusion as Aurora Global Database (see `ha-and-dr.md` section 1).
 
 ### Monitoring and auditing
 
@@ -248,7 +248,7 @@ References:
 - [Monitor Aurora DSQL costs with the console and CloudWatch alarms](https://aws.amazon.com/blogs/database/monitor-amazon-aurora-dsql-costs-with-the-aurora-dsql-console-and-cloudwatch-alarms/)
 - [Aurora DSQL connections: drivers, strings, and best practices](https://aws.amazon.com/blogs/database/amazon-aurora-dsql-connections-drivers-strings-and-best-practices/)
 
-## 36. RDS storage internals
+## 3. RDS storage internals
 
 ### EBS volume striping
 

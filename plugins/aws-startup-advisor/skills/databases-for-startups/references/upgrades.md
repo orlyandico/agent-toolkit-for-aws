@@ -308,9 +308,9 @@ Regardless of whether you use RDS Proxy, applications should implement:
 
 2. **Monitor engine health.** For MySQL: periodically check `SHOW ENGINE INNODB STATUS` and engine error logs for assertion warnings or storage anomalies. For PostgreSQL: monitor `pg_stat_bgwriter`, `pg_stat_database`, `pg_stat_activity` (long-running transactions and idle-in-transaction sessions), and the PostgreSQL error log. Run `ANALYZE` on tables after a major version upgrade — the new version's statistics are rebuilt from scratch by `pg_upgrade` with `--analyze-in-stages` but may need additional passes under production load.
 
-3. **Enable Enhanced Monitoring and Performance Insights** — these surface crash loops, replication lag spikes, and performance degradation early.
+3. **Enable Enhanced Monitoring and CloudWatch Database Insights** — these surface crash loops, replication lag spikes, and performance degradation early.
    - Reference: [Enhanced Monitoring](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_Monitoring.OS.html)
-   - Reference: [Performance Insights](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_PerfInsights.html)
+   - Reference: [CloudWatch Database Insights](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_DatabaseInsights.html)
 
 4. **Stay on LTS releases where possible.** For Aurora MySQL, LTS versions receive patches for longer and are the automatic upgrade target for end-of-support versions. For Aurora PostgreSQL, LTS designations apply similarly — check the release calendars for your engine. For RDS for PostgreSQL, track the upstream PostgreSQL community end-of-life dates; AWS standard support typically extends ~3 years beyond the community EOL, but extended support incurs additional charges.
 

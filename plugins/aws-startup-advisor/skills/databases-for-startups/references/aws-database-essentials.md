@@ -42,6 +42,7 @@ Best for:
 - Serverless architectures (Lambda + API Gateway + DynamoDB)
 - Session stores, user profiles, game state, IoT device data
 - Apps where you access data by a known key, not by complex queries
+- Similarity search on the same items: vector indexes (since August 2026) store embeddings as an attribute and search them with `SearchVectors`, so a DynamoDB app needs no separate vector database. On-demand tables only, eventually consistent (`vector-and-ai.md` section 2)
 
 What to tell startups:
 
@@ -75,7 +76,7 @@ What to tell startups:
 - "Use ElastiCache with Valkey — it's the recommended engine, open-source, and fully compatible with Redis commands"
 - "Add this when your database queries get slow — cache the hot data"
 - "Great for sessions and real-time features"
-- "With durability on (Valkey 9.0+), it can be the primary store for key-value data such as agent memory, sessions and leaderboards. Asynchronous durability costs nothing extra. Without it, treat it as a cache in front of Aurora or DynamoDB" (details and limits in `elasticache-and-valkey.md` section 19a)
+- "With durability on (Valkey 9.0+), it can be the primary store for key-value data such as agent memory, sessions and leaderboards. Asynchronous durability costs nothing extra. Without it, treat it as a cache in front of Aurora or DynamoDB" (details and limits in `elasticache-and-valkey.md` section 2)
 
 ### Valkey Vector Search (Valkey 8.2+)
 
@@ -211,7 +212,7 @@ No longer limitations — do not repeat these:
 - Also added since early 2026: partial indexes, indexes on expressions, extended statistics (`CREATE STATISTICS`), `ALTER TABLE DROP COLUMN`, `CHECK` constraints via `ADD CONSTRAINT ... NOT VALID`, `SELECT FOR UPDATE` without full-PK equality predicates, `SELECT FOR KEY SHARE`, `ALTER DEFAULT PRIVILEGES`, compression on large non-key `text`/`varchar` values
 - `CREATE TYPE` is still unsupported, so custom composite types remain unavailable
 
-Cost: DSQL bills DPU (compute, read, write, multi-Region write, CDC stream) plus storage per GB-month, and **meters bytes, not requests**. eu-west-1 is $9.50 per million DPU and $0.36 per GB-month; us-east-1 is $8.00 and $0.33. Row size and secondary index count can move an estimate by more than 10x at constant QPS, so never quote a DSQL figure from QPS alone. Formulas, rounding floors and the list of inputs to ask for are in `decoupling-and-patterns.md` section 29.
+Cost: DSQL bills DPU (compute, read, write, multi-Region write, CDC stream) plus storage per GB-month, and **meters bytes, not requests**. eu-west-1 is $9.50 per million DPU and $0.36 per GB-month; us-east-1 is $8.00 and $0.33. Row size and secondary index count can move an estimate by more than 10x at constant QPS, so never quote a DSQL figure from QPS alone. Formulas, rounding floors and the list of inputs to ask for are in `decoupling-and-patterns.md` section 2.
 
 Native CDC — **generally available** since 8 July 2026 (no longer preview):
 

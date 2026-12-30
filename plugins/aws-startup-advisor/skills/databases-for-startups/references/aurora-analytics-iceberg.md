@@ -32,7 +32,7 @@ The engine is DuckDB, embedded in-process in the PostgreSQL server. Nothing sepa
 
 - Queries that exceed their memory budget spill to local storage and still complete.
 
-Monitoring uses the normal tooling. CloudWatch reports cache hit rates, memory, disk spills and S3 activity. `EXPLAIN` and `EXPLAIN ANALYZE` show which parts run in the analytics engine. Time in the engine appears as the `Extension:AuroraAnalyticsExecute` wait event, so analytical queries show up in average active sessions in Database Insights and Performance Insights next to the OLTP workload.
+Monitoring uses the normal tooling. CloudWatch reports cache hit rates, memory, disk spills and S3 activity. `EXPLAIN` and `EXPLAIN ANALYZE` show which parts run in the analytics engine. Time in the engine appears as the `Extension:AuroraAnalyticsExecute` wait event, so analytical queries show up in average active sessions in CloudWatch Database Insights next to the OLTP workload.
 
 ## The four patterns it unlocks
 
