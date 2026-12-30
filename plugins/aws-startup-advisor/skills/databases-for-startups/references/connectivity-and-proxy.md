@@ -193,9 +193,9 @@ Example: 500 max_connections x 90% = 450 available. At 2 connections per Lambda:
 
 References:
 
-- [Managing database connections from Lambda](https://docs.aws.amazon.com/lambda/latest/dg/configuration-database.html)
+- [Managing database connections from Lambda](https://docs.aws.amazon.com/lambda/latest/dg/services-rds.html)
 - [Lambda reserved concurrency](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)
-- [Error handling and automatic retries](https://docs.aws.amazon.com/general/latest/gr/api-retries.html)
+- [Error handling and automatic retries](https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html)
 
 ## 25. Aurora PostgreSQL local write forwarding
 

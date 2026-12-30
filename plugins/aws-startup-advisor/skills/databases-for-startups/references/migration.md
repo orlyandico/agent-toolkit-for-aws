@@ -115,7 +115,7 @@ before any SV2 target is modelled.
 References:
 
 - [Limitations of Multi-AZ DB clusters](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.Limitations.html)
-- [Replication with Multi-AZ DB clusters](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts-replica.html)
+- [Replication with Multi-AZ DB clusters](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/multi-az-db-clusters-concepts.html)
 
 ## 9. Cross-account RDS MariaDB/MySQL migration
 
@@ -194,8 +194,8 @@ START SLAVE;
 
 References:
 
-- [AWS Support Knowledge Center - Cross-Account RDS MySQL Migration](https://aws.amazon.com/premiumsupport/knowledge-center/rds-mysql-cross-region-replica/)
-- [MySQL GTID Restrictions](https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/replication-gtids-restrictions.html)
+- [AWS Support Knowledge Center - Cross-Account RDS MySQL Migration](https://repost.aws/knowledge-center/rds-mysql-cross-region-replica)
+- [Using GTID-based replication with Aurora MySQL](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/mysql-replication-gtid.html)
 
 ## 10. PostgreSQL version upgrade considerations
 
@@ -219,5 +219,4 @@ Testing requirements: All custom SQL queries, expression indexes with custom fun
 
 References:
 
-- [PostgreSQL 17 Release Notes](https://www.postgresql.org/docs/current/release-17.html)
-- [Django Databases](https://docs.djangoproject.com/en/5.1/ref/databases/)
+- [PostgreSQL 17 Release Notes](https://www.postgresql.org/docs/17/release-17.html)

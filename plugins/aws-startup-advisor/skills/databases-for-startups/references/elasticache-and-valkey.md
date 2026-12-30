@@ -152,5 +152,6 @@ MemoryDB uses the same r6gd nodes and the same underlying engine. The ElastiCach
 References:
 
 - [Data tiering in ElastiCache](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/data-tiering.html)
-- [ElastiCache for Valkey node type specific parameters](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/ParameterGroups.Valkey.html)
+- [Managing reserved memory for ElastiCache for Valkey](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/redis-memory-management.html)
+- [Engine-specific parameters](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/ParameterGroups.Engine.html)
 - [ElastiCache pricing](https://aws.amazon.com/elasticache/pricing/)

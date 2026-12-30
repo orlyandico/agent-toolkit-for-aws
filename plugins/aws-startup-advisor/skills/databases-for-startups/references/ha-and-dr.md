@@ -49,11 +49,9 @@ DSQL multi-region is not data residency either, for the same reason: both active
 
 References:
 
-- [Hybrid Architectures to Address Personal Data Processing Requirements — Local IdP pattern](https://docs.aws.amazon.com/whitepapers/latest/hybrid-architectures-to-address-personal-data-processing-requirements/local-idp-for-authentication-flow-and-storing-user-data.html)
 - [Data Residency with Hybrid Cloud Services Lens](https://docs.aws.amazon.com/wellarchitected/latest/data-residency-hybrid-cloud-services-lens/data-residency-with-hybrid-cloud-services-lens.html)
 - [Announcing the Data Residency with Hybrid Cloud Services Lens](https://aws.amazon.com/blogs/architecture/announcing-the-well-architected-data-residency-with-hybrid-cloud-services-lens/)
-- [SaaS Tenant Isolation Strategies whitepaper](https://docs.aws.amazon.com/whitepapers/latest/saas-tenant-isolation-strategies/saas-tenant-isolation-strategies.html)
-- [Identity and isolation — SaaS Tenant Isolation Strategies](https://docs.aws.amazon.com/whitepapers/latest/saas-tenant-isolation-strategies/identity-and-isolation.html)
+- [SaaS Lens, AWS Well-Architected Framework](https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/saas-lens.html)
 - [Empowering AWS Partners to expand their platforms globally](https://aws.amazon.com/blogs/publicsector/empowering-aws-partners-to-expand-their-platforms-globally/)
 - [Strategizing for global expansion — AWS Prescriptive Guidance](https://docs.aws.amazon.com/prescriptive-guidance/latest/privacy-reference-architecture/global-expansion.html)
 - [Aurora Global Database write forwarding](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-write-forwarding.html)
@@ -328,7 +326,7 @@ References:
 - [Adding an AWS Region to an Aurora global database](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-attaching.html)
 - [Creating a headless Aurora DB cluster in a secondary Region](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-attach.console.headless.html)
 - [SwitchoverGlobalCluster API](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_SwitchoverGlobalCluster.html)
-- [Automating DR for Aurora Global Database — AWS Prescriptive Guidance](https://docs.aws.amazon.com/prescriptive-guidance/latest/automate-dr-solution-relational-database/aurora-state-machines.html)
+- [Orchestrate disaster recovery automation using Route 53 ARC and AWS Step Functions](https://aws.amazon.com/blogs/networking-and-content-delivery/orchestrate-disaster-recovery-automation-using-amazon-route-53-arc-and-aws-step-functions/)
 - [Using write forwarding in an Aurora PostgreSQL global database](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-write-forwarding-apg.html)
 - [Monitoring Aurora PostgreSQL-based global databases](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-monitoring.html)
 - [aurora_global_db_status function](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora_global_db_status.html)
@@ -344,7 +342,7 @@ References:
 - [Aurora Storage Engine (blog)](https://aws.amazon.com/blogs/database/introducing-the-aurora-storage-engine/)
 - [Amazon Aurora Global Database product page](https://aws.amazon.com/rds/aurora/global-database/)
 - [Amazon Aurora for Core Banking Systems — AWS Industries Blog](https://aws.amazon.com/blogs/industries/amazon-aurora-for-core-banking-systems/)
-- [Standard Chartered Bank: Migrating core banking to AWS — AWS re:Invent 2021 (FSI301)](https://youtu.be/xRDGFiGMfXA) — slides: [FSI301 PDF](https://d1.awsstatic.com/events/reinvent/2021/Standard_Chartered_Bank_Migrating_core_banking_to_AWS_FSI301.pdf)
+- [Standard Chartered Bank: Migrating core banking to AWS, AWS re:Invent 2021 (FSI301), slides](https://d1.awsstatic.com/events/reinvent/2021/Standard_Chartered_Bank_Migrating_core_banking_to_AWS_FSI301.pdf)
 - [Use Amazon Aurora Global Database to build resilient multi-Region applications](https://aws.amazon.com/blogs/database/use-amazon-aurora-global-database-to-build-resilient-multi-region-applications)
 - [Scale applications using multi-Region Amazon EKS and Amazon Aurora Global Database](https://aws.amazon.com/blogs/database/part-2-scale-applications-using-multi-region-amazon-eks-and-amazon-aurora-global-database/)
 
@@ -394,7 +392,6 @@ Liquibase with `runOnChange="true"` handles this — modifications to foreign ta
 References:
 
 - [Using the postgres_fdw extension — Aurora](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/postgresql-commondbatasks-fdw.html)
-- [Aurora PostgreSQL database integration — AWS Prescriptive Guidance](https://docs.aws.amazon.com/prescriptive-guidance/latest/aurora-postgresql-integration/aurora-db-integration.html)
 - [PostgreSQL CREATE FOREIGN TABLE](https://www.postgresql.org/docs/current/sql-createforeigntable.html)
 - [PostgreSQL materialised views](https://www.postgresql.org/docs/current/rules-materializedviews.html)
 
@@ -442,7 +439,6 @@ Phase 4: Repeat for additional regions.
 References:
 
 - [AWS — EU-US Data Privacy Framework](https://aws.amazon.com/compliance/eu-us-data-privacy-framework/)
-- [European Commission — adequacy decision for the EU-US Data Privacy Framework (July 2023)](https://commission.europa.eu/law/law-topic/data-protection/international-dimension-data-protection/eu-us-data-transfers_en)
 
 ## 34. RDS Multi-AZ: instance deployment vs cluster deployment
 

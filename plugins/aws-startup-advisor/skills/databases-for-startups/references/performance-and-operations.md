@@ -247,8 +247,8 @@ References:
 - [aurora_stat_statements function](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora_stat_statements.html)
 - [Using pgAudit](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Appendix.PostgreSQL.CommonDBATasks.pgaudit.html)
 - [Performance Insights](https://docs.aws.amazon.com/prescriptive-guidance/latest/amazon-rds-monitoring-alerting/performance-insights-tools.html)
-- [Analysing queries with Top SQL](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_PerfInsights.UsingDashboard.AnalyzeDBLoad.AdditionalMetrics.html)
-- [Troubleshoot local storage issues in Aurora PostgreSQL](https://aws.amazon.com/premiumsupport/knowledge-center/postgresql-aurora-storage-issue/)
+- [Monitoring Aurora with CloudWatch Database Insights](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_DatabaseInsights.html)
+- [Troubleshoot local storage issues in Aurora PostgreSQL](https://repost.aws/knowledge-center/postgresql-aurora-storage-issue)
 
 ## 12. Index management
 
@@ -499,8 +499,6 @@ If zero-ETL doesn't fit (e.g., target is not Redshift, cross-region needed, or A
 **Aurora Global Database compatibility:** Logical replication works on Aurora Global Database writers. Connect to the primary region's writer endpoint. Logical replication operates at the PostgreSQL engine level (WAL streaming), while Global Database's cross-region replication operates at the storage layer — the two mechanisms are independent and coexist.
 
 **WAL management:** Monitor `max_slot_wal_keep_size` to prevent WAL accumulation if the CDC consumer falls behind. A stalled replication slot prevents WAL cleanup, which can fill storage. Set `max_slot_wal_keep_size` to a reasonable limit (e.g. 100GB) so Aurora drops the slot rather than running out of storage.
-
-**If you are already using ClickHouse:** ClickPipes (GA May 2025) is ClickHouse's native CDC connector for PostgreSQL, powered by PeerDB. It uses the same logical replication infrastructure described above. See the [ClickPipes Aurora PostgreSQL source setup guide](https://clickhouse.com/docs/en/integrations/clickpipes/postgres/source/aurora) for configuration.
 
 References:
 
