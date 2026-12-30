@@ -1,8 +1,28 @@
 # Vector Database & AI Use Cases on AWS
 
-Vector database selection, pgvector quantisation, Aurora vs OpenSearch Service for vector workloads.
+Startup RAG path (Bedrock Knowledge Bases, S3 Vectors, pgvector, OpenSearch Serverless), vector database selection, pgvector quantisation, Aurora vs OpenSearch Service for vector workloads.
 
 **Glossary:** HNSW = Hierarchical Navigable Small World (a graph-based algorithm for approximate nearest neighbour search). halfvec = half-precision 16-bit float vector type in pgvector. QPS = Queries Per Second. Recall = the proportion of true nearest neighbours returned by an approximate search (1.0 = perfect). IVF = Inverted File Index (a partition-based vector index algorithm).
+
+## 0. Startup path for RAG and semantic search
+
+Start here for a startup building RAG or semantic search. This matches `architect-for-startups` (its Bedrock guide): add a vector store only when the volume calls for one, and let Amazon Bedrock Knowledge Bases do the retrieval plumbing. Sections 1 and 2 are for scale and for teams running vectors themselves.
+
+**Step 1: do you need a vector store yet?** Under about 1,000 queries a month, skip it and put the documents in the prompt. Move to RAG when the source documents exceed about 50K tokens in total, change weekly or more often, need citations in the answer, or form several separate collections.
+
+**Step 2: use a Bedrock Knowledge Base for the retrieval.** It handles chunking, embedding, sync from the data source and retrieval with citations, so the founder writes no ingestion pipeline. The choice left is the vector store behind it:
+
+| Situation | Vector store |
+| --- | --- |
+| The app already runs on Aurora PostgreSQL, or embeddings must be joined to relational data in SQL; about 1K-50K queries a month | Aurora PostgreSQL serverless with pgvector. One database for app data and embeddings, and it scales to zero when idle |
+| Documents only, no relational database in the stack, a large or fast-growing corpus, or infrequent queries | Amazon S3 Vectors. Pay per vector stored and per query, no infrastructure, up to 2 billion vectors per index. Queries take under a second when infrequent and about 100 ms when frequent |
+| Hybrid keyword plus vector search, or sustained volume beyond about 50K queries a month | Amazon OpenSearch Serverless, one collection shared across knowledge bases before a collection per knowledge base |
+
+S3 Vectors limits to state when recommending it: semantic search only, no hybrid search; up to 1 KB of custom metadata and 35 metadata keys per vector when used with Knowledge Bases, which hierarchical chunking with high token counts can exceed; floating-point embeddings only, no binary vectors.
+
+**Do not start a proof of concept on OpenSearch Serverless.** A collection group with a minimum OCU setting above zero bills that capacity whether or not anyone queries it. Check the current minimums and whether the collection group type allows a minimum of 0 before quoting a cost.
+
+Sources: [Using S3 Vectors with Amazon Bedrock Knowledge Bases](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-bedrock-kb.html), [Prerequisites for a knowledge base vector store](https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-setup.html), [S3 Vectors generally available](https://aws.amazon.com/about-aws/whats-new/2025/12/amazon-s3-vectors-generally-available/), [OpenSearch Serverless capacity limits](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-scaling.html).
 
 ## 1. Vector database selection
 
@@ -20,7 +40,7 @@ When selecting a vector database on AWS, follow this sequence:
    - Graph data: Neptune Analytics
    - Other NoSQL with sub-10ms latency + durability: MemoryDB
    - Other NoSQL with sub-10ms latency, no durability: ElastiCache (Valkey 8.2+)
-   - Low query volume (<100 QPS), latency tolerance >400ms: S3 with vector search
+   - Low query volume (<100 QPS), latency tolerance >400ms: Amazon S3 Vectors (directly, or as a Bedrock Knowledge Base vector store)
    - Advanced full-text search, hybrid search, cost-optimised: OpenSearch Service
 
 3. If metadata exceeds 400KB per item: DynamoDB + OpenSearch Service.
@@ -82,6 +102,7 @@ Scaling depends on latency tolerance and concurrency:
 - Amazon ElastiCache Valkey 8.2+ (native, microsecond latency)
 - Amazon OpenSearch Service (native)
 - Amazon Neptune Analytics (native for graph)
+- Amazon S3 Vectors (vector buckets and indexes in S3; storage with similarity search, not a database)
 
 ### Encryption considerations
 
@@ -123,16 +144,15 @@ Binary quantisation hits recall hard. The 768-dimension dataset drops to 0.659 �
 
 pgvector does not have a native int8 vector type. The jump goes from halfvec (16-bit) to bit (1-bit). There is no open issue or roadmap item for int8 support. The pgvector maintainer has kept the extension lean — halfvec and bit cover the two ends of the spectrum, and anything in between requires a fundamentally different approach (scalar quantisation with range mapping, or product quantisation with codebooks) which adds complexity to the index build and query path.
 
-**Alternatives for int8/product quantisation:**
+**Alternative for int8/product quantisation:**
 
-- **Lantern** ([github.com/lanterndata/lantern](https://github.com/lanterndata/lantern)): PostgreSQL extension that implements product quantisation with an 8-bit unsigned integer encoding (`PQVEC` type). Each subvector dimension is encoded as a centroid ID (0–255). PostgreSQL lacks a native 1-byte integer type, so Lantern created a custom type. Benchmarks on 100M 768-dimensional vectors (LAION2B): 0.71 recall@10 without re-ranking (50ms), 0.90 recall@10 with re-ranking over top 40 (73ms). 6x memory reduction for the index. Not an AWS-managed service.
 - **OpenSearch Service**: supports byte quantisation (8-bit integer) natively with its FAISS engine, plus FP16, binary, and product quantisation. If a customer needs int8 and is already considering OpenSearch Service, this is the managed path.
 
 ### Recommendation
 
 - **halfvec**: use it by default. No recall cost, 50% storage savings.
 - **Binary quantisation**: use only as a pre-filter with re-ranking against full-precision vectors. Test recall with your dataset — it is dimension-dependent and can be severe at lower dimensions.
-- **int8/product quantisation**: not available in pgvector. Consider OpenSearch Service (managed) or Lantern (self-managed PostgreSQL extension) if needed.
+- **int8/product quantisation**: not available in pgvector. Use OpenSearch Service if needed.
 
 References:
 
@@ -140,7 +160,6 @@ References:
 - [pgvector 0.7.0 Released — PostgreSQL](https://www.postgresql.org/about/news/pgvector-070-released-2852/)
 - [Announcing pgvector 0.8.0 support in Aurora PostgreSQL](https://aws.amazon.com/about-aws/whats-new/2025/04/pgvector-0-8-0-aurora-postgresql/)
 - [Supercharging vector search with pgvector 0.8.0 on Aurora PostgreSQL](https://aws.amazon.com/blogs/database/supercharging-vector-search-performance-and-relevance-with-pgvector-0-8-0-on-amazon-aurora-postgresql/)
-- [Product Quantization in Postgres — Lantern](https://lantern.dev/blog/pq)
 - [OpenSearch Service quantization techniques](https://aws.amazon.com/blogs/big-data/cost-optimized-vector-database-introduction-to-amazon-opensearch-service-quantization-techniques/)
 
 ## 2. Aurora PostgreSQL vs OpenSearch Service for vector workloads

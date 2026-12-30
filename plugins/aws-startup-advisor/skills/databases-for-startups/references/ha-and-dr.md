@@ -2,6 +2,8 @@
 
 Aurora Global Database, headless secondary clusters, RDS Multi-AZ (instance vs cluster), globally distributed identity, FDW patterns with Global Database, multi-region architecture.
 
+**Stage gate first.** Most of this file is for Series A and later. At pre-revenue and seed, the HA plan is single-AZ with automated daily snapshots and restore from snapshot (10-30 minutes of downtime). Add Multi-AZ once paying customers expect uptime, and for all production databases at Series A. Use cross-Region backup copies for DR until Series B+, and Aurora Global Database only when multi-Region is a real requirement. Global Database primaries also never auto-pause. See the stage gates in `decision-matrix.md`.
+
 **Glossary:** AZ = Availability Zone. CDC = Change Data Capture. FDW = Foreign Data Wrapper (PostgreSQL extension for querying remote databases). LSN = Log Sequence Number. RPO = Recovery Point Objective (maximum acceptable data loss). RTO = Recovery Time Objective (maximum acceptable downtime). WAL = Write-Ahead Log.
 
 ```

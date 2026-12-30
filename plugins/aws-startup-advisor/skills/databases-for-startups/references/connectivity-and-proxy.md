@@ -1,8 +1,10 @@
 # Database Connectivity, Proxies & Read/Write Splitting
 
-RDS Proxy, Heimdall Proxy, Lambda connection patterns, write forwarding (local and cross-region).
+RDS Proxy, read/write splitting, Lambda connection patterns, write forwarding (local and cross-region).
 
 ## 7. RDS Proxy
+
+**Stage gate.** Recommend RDS Proxy from Series A, and only for Lambda (or other short-lived compute) connecting to RDS or Aurora. Containers and app servers pool in the application (PgBouncer, HikariCP, the ORM's pool) at no cost. A proxy holds connections open, so an Aurora serverless instance behind it never auto-pauses.
 
 ### Connection pooling
 
@@ -85,60 +87,24 @@ References:
 - [Avoiding pinning](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy-pinning.html)
 - [RDS Proxy multiplexing for PostgreSQL Extended Query Protocol](https://aws.amazon.com/blogs/database/amazon-rds-proxy-multiplexing-support-for-postgresql-extended-query-protocol/)
 
-## 17. Heimdall Proxy for read/write splitting
+## 17. Read/write splitting
 
-Third-party solution (AWS Marketplace) for automatic read/write routing:
+**Stage gate.** Split reads only after Performance Insights shows reads are the bottleneck and a reader exists, which for most startups is after Series A. Before that, the writer handles both.
 
-- Application connects to single endpoint
-- Reads automatically routed to replicas when safe
-- Tracks replica lag to prevent stale reads
-- Sends reads to writer when replica lag would cause inconsistency
-- No application changes required
-- Cost: ~$700-800/month licence
+Options, simplest first. None needs a third-party proxy in the data path:
 
-### Advantages over Aurora local write forwarding
+- **Application routing to the Aurora reader endpoint.** The app keeps two connection strings: the cluster endpoint for writes and the reader endpoint for reads. Most frameworks support it directly: Rails multiple databases, Django database routers, Prisma's read-replicas extension, SQLAlchemy with two engines. The reader endpoint load-balances connections across readers by DNS round-robin. Replica lag is typically under 100 ms, so route read-after-write paths (show the record a user just saved) to the writer.
+- **AWS Advanced JDBC Wrapper `readWriteSplitting` plugin** for Java. Connections marked `setReadOnly(true)` go to a reader, everything else to the writer, with failover handled by the same wrapper. Use its internal pool with read/write splitting, and watch Spring's `@Transactional(readOnly = true)`, which can switch connections constantly.
+- **RDS Proxy reader endpoints** when the app already uses RDS Proxy (Lambda). A read-only proxy endpoint routes to the cluster's readers; it needs at least one reader instance, or requests fail.
+- **Aurora PostgreSQL local write forwarding** (section 25) when the app can't be changed to use two endpoints: it connects to a reader and the reader forwards writes to the writer, at a latency cost per forwarded write and with SQL restrictions.
 
-- No SQL pattern restrictions: stored procedures, DDL, cursors, SAVEPOINT, COPY, TRUNCATE, sequences, SERIALIZABLE isolation all work because Heimdall routes whole statements to the correct instance rather than forwarding through Aurora's internal mechanism
-- Table-level replication lag tracking: tracks last write time per table and routes reads to the writer only for recently-written tables. More granular than write forwarding's SESSION consistency which waits for the entire LSN
-- No write latency overhead: writes go directly to the writer, not through a reader-to-writer forwarding path
-- Compatible with RDS Proxy (write forwarding is not)
-- Additional features: query result caching (ElastiCache), connection pooling with multiplexing, automated failover via RDS API
-
-### Limitations
-
-- Cannot see inside stored procedures or triggers to determine which tables they write to. Procedures must be tagged as write operations in Heimdall's rules. Triggers that write to table B when table A is updated require pg_notify-based invalidation or manual configuration.
-- Inline infrastructure component: sits in the data path, requires its own EC2 instances, HA configuration, monitoring, and patching. If Heimdall goes down, database access is lost.
-- PostgreSQL-specific restrictions: multi-statement queries are split into individual statements (changes rollback behaviour in auto-commit mode); prepared statements can break multiplexing (may need `preferQueryMode=simple`); runtime `search_path` changes can break cache consistency and read/write split handling.
-- Cost: Enterprise Edition ~$2.75/hour for c6g.xlarge. HA pair ~$4,000/month on-demand. Annual contract saves ~32%.
-
-### When to choose Heimdall over write forwarding
-
-- Legacy code uses stored procedures, cursors, savepoints, or DDL through the same connection (write forwarding blockers)
-- Write latency matters for individual transactions
-- Need query caching or advanced connection pooling
-- Already using or planning to use RDS Proxy
-
-### When to choose write forwarding over Heimdall
-
-- Legacy code uses only plain DML (INSERT, UPDATE, DELETE, SELECT)
-- Want zero additional infrastructure
-- Cost sensitivity (write forwarding is free)
-- Low write volume where the forwarding latency overhead is acceptable
+For cross-Region reads on an Aurora Global Database, route at the application tier (for example Route 53 latency-based routing to each Region's reader endpoint) and send writes to the primary Region, or use Global Database write forwarding (`ha-and-dr.md`). This suits "same data everywhere" with one write Region. It does not suit data residency, where regional data must stay in its Region.
 
 References:
 
-- [Heimdall Proxy Enterprise Edition - AWS Marketplace](https://aws.amazon.com/marketplace/pp/B085S2Q91S)
-- [Using Heimdall Proxy to split reads and writes for Aurora and RDS](https://aws.amazon.com/blogs/apn/using-the-heimdall-proxy-to-split-reads-and-writes-for-amazon-aurora-and-amazon-rds/)
-- [Offloading SQL for Amazon RDS using Heimdall Proxy](https://aws.amazon.com/blogs/architecture/offloading-sql-for-amazon-rds-using-the-heimdall-proxy/)
-- [Using Aurora Global Database for low latency without application changes](https://aws.amazon.com/blogs/architecture/using-amazon-aurora-global-database-for-low-latency-without-application-changes/)
-
-### Heimdall with Aurora Global Database (cross-region)
-
-An AWS Architecture Blog post describes deploying Heimdall proxies per region in front of an Aurora Global Database. Heimdall uses latency-based routing (via Route 53) to direct reads to the nearest regional reader and writes to the global writer. It detects failover automatically using the Global Database ARN.
-
-This pattern suits "same database replicated everywhere" — low-latency reads in every region with a single write region. It does not suit data residency architectures where regional data must stay regional.
-
-Heimdall is a connection router, not a query federation engine. It routes entire queries to one cluster. It cannot split a single query across two clusters. A JOIN between a global table and a regional table is impossible through Heimdall — both tables must exist in the same cluster. For architectures with separate global and regional clusters, FDWs or pglogical replication are required to enable cross-cluster JOINs. Heimdall only adds value in this scenario if global data is already replicated locally (via pglogical or Global Database), at which point it's just doing read/write splitting within the regional cluster — something RDS Proxy or application-level routing can handle without the extra infrastructure.
+- [Working with Amazon RDS Proxy endpoints](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/rds-proxy-endpoints.html)
+- [Unlock Aurora features with the AWS Advanced JDBC Wrapper](https://aws.amazon.com/blogs/database/unlock-amazon-auroras-advanced-features-with-standard-jdbc-driver-using-aws-advanced-jdbc-wrapper/)
+- [Configure AWS Advanced JDBC Wrapper connection pooling](https://aws.amazon.com/blogs/database/configure-aws-advanced-jdbc-wrapper-connection-pooling-with-the-assistant/)
 
 ## 18. Lambda database patterns
 

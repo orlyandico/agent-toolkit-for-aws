@@ -10,6 +10,8 @@ Database Savings Plans, Reserved Instances, ElastiCache pricing, S3 PUT cost tra
 
 ## 6. Database Savings Plans
 
+**Stage gate.** Not at pre-revenue or seed: the usage baseline is unknown and credits cover on-demand. From Series A, buy after 3+ months of stable usage and cover 50-70% of the baseline, matching `architect-for-startups`. See the stage gates in `decision-matrix.md`.
+
 - Discount: Up to 35% vs On-Demand
 - Term: 1 year
 - Payment: No Upfront only (monthly billing)
@@ -60,7 +62,7 @@ This is the cheapest possible Aurora deployment for intermittent workloads. Tota
 
 Constraints that prevent auto-pause: RDS Proxy connections, logical replication, binlog replication, global database primary clusters. If any of these are active, the instance remains at minimum 0.5 ACU.
 
-For the absolute cheapest relational database on AWS regardless of engine, compare: Aurora Serverless v2 (0 ACU) vs RDS db.t4g.micro ($0.016/hour = ~$11.52/month always-on, no scale-to-zero). Aurora wins for workloads active <6 hours/day; RDS db.t4g.micro wins for always-on light workloads.
+For the absolute cheapest relational database on AWS regardless of engine, compare: Aurora Serverless v2 (0 ACU) vs RDS db.t4g.micro ($0.016/hour = ~$11.52/month always-on, no scale-to-zero). Aurora wins for workloads active <6 hours/day; RDS db.t4g.micro wins for always-on light workloads. A production database behind an app server with a connection pool counts as always-on even at low traffic, because the open connections stop the pause: there it pays the 0.5 ACU floor (about $44/month) and RDS `db.t4g.micro` is cheaper.
 
 ## 21a. The gp3 baseline trap: do not assume 3,000 IOPS
 

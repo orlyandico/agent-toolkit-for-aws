@@ -30,9 +30,9 @@ When NOT to recommend Aurora:
 ### Cost Optimisation Tips (share when relevant)
 
 - I/O-Optimised storage: switch when I/O costs exceed 25% of total Aurora spend (saves up to 40%)
-- Reserved capacity: Database Savings Plans give up to 35% discount (1-year, no upfront)
+- Reserved capacity: Database Savings Plans give up to 35% discount (1-year, no upfront). Series A onward only, after 3+ months of stable usage
 - Mixed clusters: provisioned writer + Serverless v2 readers saves ~30% when write load is steady
-- Auto-pause: set minimum ACU to 0 for dev/staging environments
+- Auto-pause: set minimum ACU to 0 for dev, staging and preview environments. A production database behind a connection pool never pauses, so quote it at the 0.5 ACU floor
 
 ## DynamoDB — When You Want Zero Ops
 
@@ -277,15 +277,15 @@ What to tell startups:
 - "Start with pgvector or ElastiCache Valkey unless you have a proven need for durable sub-millisecond vector search"
 - "It's more expensive than ElastiCache because you're paying for durability — there's no auto-pause or free tier for compute"
 
-## The "I'm Already On X" Migration Paths
+## Founders already on another database provider
 
-| Currently on | Simplest AWS path |
-|-------------|-------------------|
-| RDS PostgreSQL | Aurora PostgreSQL (snapshot migration or read replica promotion) |
-| MongoDB / MongoDB Atlas | DocumentDB (compatible API) or Aurora PostgreSQL (if willing to restructure) |
-| Firebase / Firestore | DynamoDB (similar NoSQL model) |
-| MySQL / MariaDB | Aurora MySQL Serverless v2 or Aurora PostgreSQL (if open to switching) |
-| SQLite | Aurora PostgreSQL Serverless v2 or RDS PostgreSQL |
+Keep what they run. Do not suggest leaving MongoDB Atlas, Firebase, Supabase, Neon, PlanetScale or any other provider the founder hasn't asked to leave. Answer the question they asked about their current setup.
+
+When they do ask to move:
+
+- **Off Google Cloud, Azure, Heroku or Render:** hand off to `gcp-to-aws`, `azure-to-aws`, `heroku-to-aws` or `render-to-aws`. Those skills own the database move as part of the whole migration.
+- **Between AWS databases** (for example RDS PostgreSQL to Aurora): `migration.md`.
+- **From another provider to AWS, by the founder's choice:** pick the target with the decision matrix, keeping the same engine where one exists on AWS, so the move needs the fewest application changes.
 
 ## Choose Graviton Instances Whenever Possible
 
