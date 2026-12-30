@@ -2,7 +2,7 @@
 
 Simplified reference for the agent. Present infrastructure details (VPC, subnets, security groups) only when the user explicitly asks — otherwise explain concepts in accessible terms.
 
-## Aurora PostgreSQL Serverless v2 — The Default Recommendation
+## Aurora PostgreSQL serverless — The Default Recommendation
 
 Why it's the default:
 
@@ -31,7 +31,7 @@ When NOT to recommend Aurora:
 
 - I/O-Optimised storage: switch when I/O costs exceed 25% of total Aurora spend (saves up to 40%)
 - Reserved capacity: Database Savings Plans give up to 35% discount (1-year, no upfront). Series A onward only, after 3+ months of stable usage
-- Mixed clusters: provisioned writer + Serverless v2 readers saves ~30% when write load is steady
+- Mixed clusters: provisioned writer + Aurora serverless readers saves ~30% when write load is steady
 - Auto-pause: set minimum ACU to 0 for dev, staging and preview environments. A production database behind a connection pool never pauses, so quote it at the 0.5 ACU floor
 
 ## DynamoDB — When You Want Zero Ops
@@ -75,7 +75,7 @@ What to tell startups:
 - "Use ElastiCache with Valkey — it's the recommended engine, open-source, and fully compatible with Redis commands"
 - "Add this when your database queries get slow — cache the hot data"
 - "Great for sessions and real-time features"
-- "Not a primary database — always pair with Aurora or DynamoDB"
+- "With durability on (Valkey 9.0+), it can be the primary store for key-value data such as agent memory, sessions and leaderboards. Asynchronous durability costs nothing extra. Without it, treat it as a cache in front of Aurora or DynamoDB" (details and limits in `elasticache-and-valkey.md` section 19a)
 
 ### Valkey Vector Search (Valkey 8.2+)
 
@@ -84,9 +84,9 @@ What to tell startups:
 - Up to 99% recall, billions of vectors across a cluster
 - Available on all instance types (except data tiering nodes), all regions, no additional cost
 - Multi-threaded: more CPUs = linear throughput increase for both queries and ingestion
-- Best for: semantic caching, real-time recommendation serving, low-latency similarity search where data doesn't need to be durable
-- Not durable — if the node restarts, vector indexes rebuild from the latest snapshot but non-vector indexes (tags, numeric) require backfill
-- For durable vector search with similar speed, use MemoryDB instead
+- Best for: semantic caching, real-time recommendation serving, low-latency similarity search
+- Without durability, a restarted node rebuilds vector indexes from the latest snapshot, and non-vector indexes (tags, numeric) need a backfill. With durability on (Valkey 9.0+), the data survives node failures; writes to indexed keys can be throttled to keep the transaction log up to date
+- For durable vector search in one Region, use ElastiCache with durability. Use MemoryDB when it must be written in more than one Region
 
 Starting cost: ~$50/month (cache.t4g.micro)
 
@@ -132,7 +132,7 @@ Best for:
 What to tell startups:
 
 - "If your data is ONLY time-series, use Timestream for InfluxDB. If it's mixed with relational data, use Aurora with table partitioning"
-- "Unlike Aurora Serverless v2, this doesn't scale to zero — you pay for the instance whether or not anything is writing. For a low-volume side project, Aurora with pg_partman is usually cheaper."
+- "Unlike Aurora serverless, this doesn't scale to zero — you pay for the instance whether or not anything is writing. For a low-volume side project, Aurora with pg_partman is usually cheaper."
 - If the user mentions Timestream's old serverless pay-per-ingest pricing, tell them that was LiveAnalytics and it is no longer open to new customers.
 
 ## DocumentDB — For MongoDB Workloads
@@ -206,7 +206,7 @@ No longer limitations — do not repeat these:
 - **Triggers are supported** (18 December 2026). `BEFORE`, `AFTER` and `INSTEAD OF`; row and statement level; `WHEN` conditions, `UPDATE OF` column lists, transition tables, and constraint triggers deferrable to commit. Trigger functions are PL/pgSQL only, so the PL/pgSQL carve-outs apply. Constraint checks run after `AFTER` triggers, so an app that branches on `23505`/`23503` must also handle errors raised inside trigger functions. See [Triggers in Aurora DSQL](https://docs.aws.amazon.com/aurora-dsql/latest/userguide/working-with-triggers.html)
 - **Multi-Region clusters can span continents** (18 November 2026). Two active peer Regions plus a witness, chosen from any Regions supporting multi-Region clusters. A US plus EU active-active pair is possible; earlier guidance saying otherwise is wrong
 - **Audit logging** (18 November 2026). DDL, DML, DCL and `SELECT` with statement text, bind parameters, PostgreSQL role and IAM identity, timestamp, table and transaction ID, as JSON to S3 via CloudWatch Vended Logs. One SQL setting, no pipeline. $0.05/GB to S3 plus DPU plus S3 charges. This is the answer for regulated customers asking about database audit trails
-- **Up to 50% higher write throughput** (19 November 2026), automatic and free on new and existing clusters. Largest gains on ascending primary keys (up to 200% more inserts/sec on a time-keyed audit table in AWS internal testing). Read this as better tolerance of ascending keys, not a change of recommendation: random keys are still documented as better for high write volumes
+- **Up to 50% higher write throughput** (19 November 2026), automatic and free on new and existing clusters. Largest gains on ascending primary keys (in tests published with the launch, an audit log table keyed by event time accepted up to 200% more inserts per second). Read this as better tolerance of ascending keys, not a change of recommendation: random keys are still documented as better for high write volumes
 - **Network address types** `inet`, `cidr`, `macaddr`, `macaddr8` (18 November 2026), and `ALTER SYSTEM` for a subset of parameters (13 November 2026)
 - Also added since early 2026: partial indexes, indexes on expressions, extended statistics (`CREATE STATISTICS`), `ALTER TABLE DROP COLUMN`, `CHECK` constraints via `ADD CONSTRAINT ... NOT VALID`, `SELECT FOR UPDATE` without full-PK equality predicates, `SELECT FOR KEY SHARE`, `ALTER DEFAULT PRIVILEGES`, compression on large non-key `text`/`varchar` values
 - `CREATE TYPE` is still unsupported, so custom composite types remain unavailable
@@ -238,21 +238,19 @@ When NOT to recommend:
 - Bulk-load-heavy workloads that can't chunk to 3,000 rows per transaction
 - Read-heavy global apps → Aurora Global Database with read replicas is sufficient
 
-## MemoryDB — Fastest Vector Search on AWS
+## MemoryDB — Durable In-Memory Across Regions
 
-Best for:
+Since ElastiCache for Valkey 9.0 added durability, single-Region durable in-memory data belongs on ElastiCache. MemoryDB is the answer when:
 
-- Sub-millisecond vector search with full durability (data survives restarts and failovers)
-- Real-time AI features where microseconds matter and data must persist
-- Primary database for workloads needing both in-memory speed and multi-AZ durability
-- Session stores, user profiles, and caching where data loss is unacceptable
+- Durable in-memory data must be written in more than one Region (ElastiCache durability does not work with Global Datastore)
+- The data must be durable and is larger than memory (ElastiCache cannot combine durability with data tiering; MemoryDB offers data tiering on r6gd nodes)
+- The founder already runs MemoryDB and it works
 
 How it differs from ElastiCache Valkey:
 
-- MemoryDB is durable by default — data is replicated across multiple AZs with a transaction log. ElastiCache is a cache (data can be lost on failure).
-- Both support Valkey engine and vector search
-- Use MemoryDB when you need the speed of in-memory with the durability of a database
-- Use ElastiCache when you're caching data that can be re-fetched from a primary database
+- MemoryDB is always durable, with a Multi-AZ transaction log. ElastiCache durability is optional: off, asynchronous (no extra charge) or synchronous (18% on node-hours)
+- Both run the Valkey engine and support vector search
+- ElastiCache has a Serverless option for caching; durable ElastiCache is node-based, like MemoryDB
 
 Vector search capabilities:
 
@@ -273,9 +271,9 @@ Starting cost: ~$315/month (db.r7g.large, single shard with 1 replica)
 
 What to tell startups:
 
-- "MemoryDB is for when you need in-memory speed AND your data must survive failures — it's a durable database, not just a cache"
+- "For durable in-memory data in one Region, use ElastiCache for Valkey with durability on. MemoryDB is for durable data written in several Regions, or durable data larger than memory"
 - "Start with pgvector or ElastiCache Valkey unless you have a proven need for durable sub-millisecond vector search"
-- "It's more expensive than ElastiCache because you're paying for durability — there's no auto-pause or free tier for compute"
+- "Neither has auto-pause or a free tier for compute: a durable cluster is at least two nodes running all month"
 
 ## Founders already on another database provider
 
@@ -289,7 +287,7 @@ When they do ask to move:
 
 ## Choose Graviton Instances Whenever Possible
 
-When a user is ready to pick instance types or moves beyond Serverless v2, always recommend Graviton (Arm-based) instances:
+When a user is ready to pick instance types or moves beyond Aurora serverless, always recommend Graviton (Arm-based) instances:
 
 - Up to 40% better price-performance than comparable x86 instances
 - Up to 60% less energy for the same performance — the single biggest lever for reducing carbon footprint
@@ -300,7 +298,7 @@ When a user is ready to pick instance types or moves beyond Serverless v2, alway
 What to tell startups:
 
 - "When choosing database instances, look for Graviton families like db.r7g or cache.r7g — the 'r7g' means it's Graviton-powered, cheaper, and uses less energy"
-- "Aurora Serverless v2 already runs on Graviton, so you get this by default"
+- "Aurora serverless already runs on Graviton, so you get this by default"
 - "When you move to provisioned instances, choose db.r7g or db.r8g over db.r6i or db.r5"
 
 ## Amazon Cognito — Auth for Your Web App

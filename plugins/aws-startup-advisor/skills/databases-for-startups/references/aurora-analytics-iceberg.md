@@ -8,7 +8,7 @@ Sources: [AWS News Blog](https://aws.amazon.com/blogs/aws/amazon-aurora-postgres
 
 ## Availability and cost
 
-Aurora PostgreSQL 17.11 or higher, and 18.6 or higher, including Aurora Serverless v2. All commercial Regions and GovCloud (US). No additional charge: you pay the incremental Aurora compute and the S3 requests the queries consume.
+Aurora PostgreSQL 17.11 or higher, and 18.6 or higher, including Aurora serverless. All commercial Regions and GovCloud (US). No additional charge: you pay the incremental Aurora compute and the S3 requests the queries consume.
 
 The version floor is the first thing to establish. A customer on 15.x or 16.x cannot use this without a major version upgrade, which makes it an upgrade driver and brings the blue/green constraints in `upgrades.md` into scope.
 
@@ -102,7 +102,7 @@ Related: Aurora reads S3 with the DB cluster's IAM role even for Lake Formation-
 
 **Cache is not persistent.** The on-disk read cache clears on instance restart or failover, and the first queries afterwards re-read from S3.
 
-**Serverless v2 caveat.** Several resource-intensive analytical queries at once can exceed the rate at which the instance scales up. A high maximum ACU does not make concurrency free, which matters when recommending a Serverless v2 reader for unpredictable or LLM-generated query loads.
+**Aurora serverless caveat.** Several resource-intensive analytical queries at once can exceed the rate at which the instance scales up. A high maximum ACU does not make concurrency free, which matters when recommending an Aurora serverless reader for unpredictable or LLM-generated query loads.
 
 ## Aurora Global Database
 

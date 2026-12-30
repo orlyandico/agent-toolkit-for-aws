@@ -1,6 +1,6 @@
 # ElastiCache Valkey & Data Tiering
 
-Valkey as profile/session store, data tiering 5% threshold, MariaDB/MySQL query cache.
+Durable ElastiCache for Valkey (Valkey 9.0+), Valkey as profile/session store, data tiering 5% threshold, MariaDB/MySQL query cache.
 
 ## 20. MariaDB vs MySQL query cache
 
@@ -20,6 +20,38 @@ Valkey as profile/session store, data tiering 5% threshold, MariaDB/MySQL query 
 
 Modern alternatives: application-level caching (Redis, Memcached) or ProxySQL.
 
+## 19a. Durable ElastiCache for Valkey (Valkey 9.0+)
+
+ElastiCache for Valkey can be a durable data store, not only a cache. Durability writes every change to a Multi-AZ transaction log, so data survives a primary failure, a replica failure, or the loss of every node in a shard. Generally available since June 2026 on Valkey 9.0 and later, and since October 2026 it can be switched on or changed on an existing cluster (which needs encryption in transit enabled).
+
+| Option | Write latency | Data at risk on failure | Price | Use for |
+| --- | --- | --- | --- | --- |
+| Off (default) | Microseconds | Everything since the last snapshot | Node-hours | Read-through caches, rate-limit counters, anything fetched or recomputed on a miss |
+| Asynchronous writes | Microseconds | Up to 10 seconds of acknowledged writes | No extra charge | Session stores, leaderboards, real-time analytics, pre-loaded datasets that are slow to rebuild |
+| Synchronous writes | Single-digit milliseconds | None: each acknowledged write is in the log in at least two AZs | 18% on top of the node-hour price | AI agent memory and workflow state, RAG knowledge bases, payment tokens, inventory, player state |
+
+Reads stay in microseconds under every option. Primaries are strongly consistent with synchronous writes; replicas are eventually consistent under both durable options.
+
+**Asynchronous writes can reject writes.** ElastiCache publishes the age of the oldest unpersisted write as the `DurabilityLag` CloudWatch metric. If it reaches 10 seconds, the primary rejects writes until the log catches up, while reads continue. Configure the client to retry writes with exponential backoff (Valkey GLIDE does this).
+
+**Requirements and limits:**
+
+- Valkey 9.0 or later, node-based clusters only. Not available on ElastiCache Serverless.
+- Node families R8g, R7g, R6g, M8g, M7g, M6g, C8gn and C7gn. No burstable T nodes and no data tiering nodes, so the smallest durable cluster is two non-burstable nodes running all month, with no scale to zero. Price it from the [ElastiCache pricing page](https://aws.amazon.com/elasticache/pricing/).
+- Cluster mode enabled, and Multi-AZ with at least one replica per shard. Encryption at rest is switched on automatically.
+- Not supported with Global Datastore, data tiering, Outposts, Local Zones or distributed KV caching.
+- Up to 100 MBps of write throughput per primary node. With search indexes configured, writes to indexed keys can be throttled.
+- No online migration from self-hosted Valkey or Redis OSS into a durable cluster.
+
+**Startup guidance:**
+
+- Durable Valkey fits key-value and data-structure workloads that need microsecond reads and must not lose data: agent memory, sessions, carts, leaderboards, counters. The whole dataset has to fit in memory, so it is not a replacement for a relational system of record.
+- In most apps it is a second data store next to Aurora or DynamoDB, so the stage gates in `decision-matrix.md` still apply.
+- Default to asynchronous writes, which cost nothing extra. Choose synchronous writes only when a lost write breaks the application.
+- ElastiCache or MemoryDB: for durable in-memory data in one Region, ElastiCache with durability. MemoryDB is the answer when the durable data must be written in more than one Region (ElastiCache durability does not work with Global Datastore), or must be durable and larger than memory (ElastiCache cannot combine durability with data tiering; MemoryDB offers data tiering).
+
+Sources: [Durability in ElastiCache](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/durability.html), [Durability limitations](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Durability.Limitations.html), [Announcing durability for ElastiCache for Valkey](https://aws.amazon.com/blogs/database/announcing-durability-for-amazon-elasticache/), [Changing durability on existing clusters](https://aws.amazon.com/about-aws/whats-new/2026/10/elasticache-changing-durability/), [ElastiCache pricing](https://aws.amazon.com/elasticache/pricing/).
+
 ## 21. ElastiCache Valkey as a profile/session store
 
 ### When Valkey beats DynamoDB for profile stores
@@ -33,7 +65,7 @@ Example: 30M profiles at 3 KB, 10M DAU, hourly reads and writes.
 - DynamoDB provisioned (2× average, auto-scaling): ~$8,199/month. Writes dominate (3 WRU per 3 KB write).
 - ElastiCache Valkey r7g.4xlarge (2 nodes, Multi-AZ): ~$2,038/month on-demand.
 
-Valkey is 75% cheaper in this scenario. The trade-off is no durability — if both nodes fail, data must be rehydrated from the source pipeline.
+Valkey is 75% cheaper in this scenario. Without durability, if both nodes fail the data must be rehydrated from the source pipeline. On Valkey 9.0 and later, asynchronous durability removes that rebuild at no extra node cost, with up to 10 seconds of writes at risk (section 19a).
 
 ### Cluster mode: enable at creation
 
@@ -47,20 +79,20 @@ Online resharding (adding/removing shards) works without downtime, though there 
 
 ### How it works
 
+Data tiering and durability cannot be combined on ElastiCache. A dataset that must be durable and is larger than memory needs larger nodes, more shards, or MemoryDB data tiering.
+
 Data tiering extends ElastiCache storage by adding NVMe SSD to DRAM on r6gd node types. Keys always remain in memory. Values are tiered between DRAM (hot) and SSD (cold) using LRU. The advertised use case is workloads where ~20% of data is hot and accessed frequently.
 
 Data tiering works best with values over 600 bytes. Below this threshold, keys consume a disproportionate share of RAM relative to values, and the SSD tier goes underutilised because RAM fills before SSD is meaningfully used.
 
 ### The 5% item-count threshold
 
-When the percentage of values in memory drops below 5% of total values (by count), the service starts evicting data. This threshold:
+After a node reaches `maxmemory`, ElastiCache keeps at least 5% of items that can move to SSD with their values in DRAM. From the [data tiering documentation](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/data-tiering.html):
 
-- Is hard-coded and cannot be lowered without causing severe operational issues (confirmed by the data tiering service team)
-- Uses item count, not memory bytes, as the trigger metric
-- Exists to ensure the system retains enough values in DRAM for operational stability
-- Has no roadmap for becoming configurable or switching to a byte-based metric (as of March 2026)
-
-The 5% is the absolute floor. The service team considers 20% of values in memory the real target for the tiering model to work as intended.
+- The threshold counts items, not bytes, so large values can fill DRAM even though only a small share of items keep their values there
+- It leaves room to write new data and to move values back from SSD without first removing data
+- Below 5%, ElastiCache evicts items if the eviction policy allows it. If the policy can't evict, writes fail with an out-of-memory (OOM) error even when SSD space is free. That includes `noeviction`, and `volatile-lru` or `volatile-lfu` when few keys have a TTL
+- Aim for 10-20% of items with values in DRAM, and keep at least 5%. Monitor it as `CurrItems` with dimension `Tier = Memory`, divided by total `CurrItems`. As it approaches 5%, scale out (cluster mode enabled) or scale up (cluster mode disabled)
 
 ### Eviction policies
 
@@ -115,7 +147,7 @@ SSD reads are not just a latency concern. If too much data is served from SSD, t
 
 ### MemoryDB data tiering
 
-MemoryDB uses the same r6gd nodes and the same underlying engine. Whether the 5% item-count threshold applies to MemoryDB is unconfirmed (as of March 2026). Do not recommend MemoryDB data tiering as a workaround without confirmation from the MemoryDB service team. MemoryDB adds durability (multi-AZ transaction log) and incurs higher hourly node costs plus charges for data written to the cluster.
+MemoryDB uses the same r6gd nodes and the same underlying engine. The ElastiCache documentation describes the 5% item-count threshold for ElastiCache only. Do not present MemoryDB data tiering as a workaround for it until the MemoryDB documentation confirms how MemoryDB behaves. MemoryDB adds durability (multi-AZ transaction log) and incurs higher hourly node costs plus charges for data written to the cluster.
 
 References:
 

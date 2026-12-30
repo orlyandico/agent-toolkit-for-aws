@@ -17,17 +17,17 @@ Database Savings Plans, Reserved Instances, ElastiCache pricing, S3 PUT cost tra
 - Payment: No Upfront only (monthly billing)
 - Commitment: $/hour usage commitment
 
-Coverage: Aurora (provisioned and Serverless v2), Aurora DSQL, RDS (all engines), DynamoDB, ElastiCache (Valkey only, Redis OSS excluded), DocumentDB, Neptune, Keyspaces, Timestream, DMS, OpenSearch.
+Coverage: Aurora (provisioned and serverless), Aurora DSQL, RDS (all engines), DynamoDB, ElastiCache (Valkey only, Redis OSS excluded), DocumentDB, Neptune, Keyspaces, Timestream, DMS, OpenSearch.
 
-**Measured rates, not the headline range.** The "up to 35%" figure is the ceiling. For eu-west-1 on a 1-year No Upfront plan, measured November 2026: Aurora PostgreSQL provisioned instances 20.0%, flat across every size from `large` to `48xlarge`; Aurora Serverless v2 I/O-Optimised 35.0% ($0.12350 against $0.19000 per ACU-hour). Aurora storage gets no coverage at all, which is why a mostly-storage workload sees a blended discount well under 20%. Pull the actual rates from the Savings Plans API for the region in question before quoting a number.
+**Measured rates, not the headline range.** The "up to 35%" figure is the ceiling. For eu-west-1 on a 1-year No Upfront plan, measured November 2026: Aurora PostgreSQL provisioned instances 20.0%, flat across every size from `large` to `48xlarge`; Aurora serverless I/O-Optimised 35.0% ($0.12350 against $0.19000 per ACU-hour). Aurora storage gets no coverage at all, which is why a mostly-storage workload sees a blended discount well under 20%. Pull the actual rates from the Savings Plans API for the region in question before quoting a number.
 
-The asymmetry between the provisioned and Serverless v2 rates moves the crossover between them. Serverless v2's deeper discount raises the break-even CPU utilisation, so a workload that looked marginal at On-Demand can favour Serverless v2 under a plan.
+The asymmetry between the provisioned and serverless rates moves the crossover between them. Aurora serverless's deeper discount raises the break-even CPU utilisation, so a workload that looked marginal at On-Demand can favour Aurora serverless under a plan.
 
 ### Instance generation restriction
 
 Database Savings Plans cover Generation 7 and newer provisioned instances only (e.g. db.r7g, db.r8g, cache.r7g). Older generations (db.r5, db.r6g, db.r6i, cache.r6g, cache.r6gd, etc.) are not eligible.
 
-Serverless usage is covered regardless of generation: Aurora Serverless v2, ElastiCache Serverless for Valkey, DocumentDB Serverless, Neptune Serverless, OpenSearch Serverless.
+Serverless usage is covered regardless of generation: Aurora serverless, ElastiCache Serverless for Valkey, DocumentDB Serverless, Neptune Serverless, OpenSearch Serverless.
 
 DynamoDB and Keyspaces: on-demand and provisioned throughput covered (no instance generation concept).
 
@@ -51,7 +51,7 @@ References:
 
 ## 21. Cheapest Aurora configuration (scale-to-zero)
 
-Aurora Serverless v2 supports a minimum ACU of 0, which enables auto-pause. When paused:
+Aurora serverless supports a minimum ACU of 0, which enables auto-pause. When paused:
 
 - Compute cost: $0 (no ACU charges)
 - Storage cost: continues at $0.10/GB-month (Standard) or $0.225/GB-month (I/O-Optimised)
@@ -62,7 +62,7 @@ This is the cheapest possible Aurora deployment for intermittent workloads. Tota
 
 Constraints that prevent auto-pause: RDS Proxy connections, logical replication, binlog replication, global database primary clusters. If any of these are active, the instance remains at minimum 0.5 ACU.
 
-For the absolute cheapest relational database on AWS regardless of engine, compare: Aurora Serverless v2 (0 ACU) vs RDS db.t4g.micro ($0.016/hour = ~$11.52/month always-on, no scale-to-zero). Aurora wins for workloads active <6 hours/day; RDS db.t4g.micro wins for always-on light workloads. A production database behind an app server with a connection pool counts as always-on even at low traffic, because the open connections stop the pause: there it pays the 0.5 ACU floor (about $44/month) and RDS `db.t4g.micro` is cheaper.
+For the absolute cheapest relational database on AWS regardless of engine, compare: Aurora serverless (0 ACU) vs RDS db.t4g.micro ($0.016/hour = ~$11.52/month always-on, no scale-to-zero). Aurora wins for workloads active <6 hours/day; RDS db.t4g.micro wins for always-on light workloads. A production database behind an app server with a connection pool counts as always-on even at low traffic, because the open connections stop the pause: there it pays the 0.5 ACU floor (about $44/month) and RDS `db.t4g.micro` is cheaper.
 
 ## 21a. The gp3 baseline trap: do not assume 3,000 IOPS
 
@@ -124,7 +124,7 @@ I/O-Optimized removes I/O charges and raises storage and compute rates. The deci
 | Storage | $0.110/GB-mo | $0.248/GB-mo (2.25×) |
 | Backup beyond free allocation | $0.021/GB-mo | $0.021/GB-mo (same) |
 | I/O | $0.22 per million requests | none |
-| Serverless v2 | $0.14/ACU-hr | $0.19/ACU-hr (+36%) |
+| Aurora serverless | $0.14/ACU-hr | $0.19/ACU-hr (+36%) |
 
 Method: the premium is `billed_GB × $0.138`. Divide by $0.22 per million for the monthly I/O volume at which the two cost the same, then divide by 2,628,000 seconds to get an average IOPS figure comparable to CloudWatch.
 

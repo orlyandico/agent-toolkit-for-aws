@@ -1,35 +1,35 @@
 # Aurora PostgreSQL Architecture, Scaling & Storage
 
-Aurora internals (buffer caches, log applicator, CCM), mixed provisioned/Serverless v2 clusters, I/O-Optimised vs Standard, Serverless v2 scaling behaviour (including instant scaling and express configuration).
+Aurora internals (buffer caches, log applicator, CCM), mixed provisioned/serverless clusters, I/O-Optimised vs Standard, Aurora serverless scaling behaviour (including instant scaling and express configuration).
 
 **Prerequisites:** This guide assumes familiarity with PostgreSQL concepts and AWS database services. For introductory content, see the [Aurora PostgreSQL documentation](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.AuroraPostgreSQL.html).
 
-**Glossary:** ACU = Aurora Capacity Unit (unit of compute for Serverless v2; 1 ACU ≈ 2 GiB RAM). CCM = Cluster Cache Management. FDW = Foreign Data Wrapper. HNSW = Hierarchical Navigable Small World (graph-based vector index algorithm). LSN = Log Sequence Number. MTR = Mini-Transaction (atomic unit of redo log application). VDL = Volume Durable LSN (highest LSN durably stored). WAL = Write-Ahead Log.
+**Glossary:** ACU = Aurora Capacity Unit (unit of compute for Aurora serverless; 1 ACU ≈ 2 GiB RAM). CCM = Cluster Cache Management. FDW = Foreign Data Wrapper. HNSW = Hierarchical Navigable Small World (graph-based vector index algorithm). LSN = Log Sequence Number. MTR = Mini-Transaction (atomic unit of redo log application). VDL = Volume Durable LSN (highest LSN durably stored). WAL = Write-Ahead Log.
 
 ## 1. Aurora PostgreSQL architecture and scaling
 
-### Mixed provisioned/Serverless v2 clusters
+### Mixed provisioned/serverless clusters
 
-Aurora supports mixing provisioned and Serverless v2 instances in the same cluster. This hybrid approach optimises costs for workloads with predictable writes but variable reads.
+Aurora supports mixing provisioned and serverless instances in the same cluster. This hybrid approach optimises costs for workloads with predictable writes but variable reads.
 
 **Configuration patterns:**
 
-1. **Provisioned writer + Serverless v2 replicas** (most common):
+1. **Provisioned writer + Aurora serverless replicas** (most common):
    - Writer: Fixed capacity (e.g., db.r6g.large)
    - Replicas: Scale within cluster's min/max ACU range
    - Use case: Predictable write workload, variable read workload
 
-2. **Serverless v2 writer + Provisioned replicas** (less common):
+2. **Aurora serverless writer + Provisioned replicas** (less common):
    - Writer: Scales for variable write workload
    - Replicas: Fixed read capacity
 
-3. **Mixed replicas** (provisioned + Serverless v2):
+3. **Mixed replicas** (provisioned + Aurora serverless):
    - Some replicas fixed for baseline capacity
    - Some replicas scale for burst traffic
 
 **Cost optimisation:**
 
-Example: Provisioned writer (db.r6g.large = $0.192/hour) + Serverless v2 replica (4 ACU average = $0.48/hour) = $490/month vs all-Serverless v2 (8 ACU average) = $701/month. Savings: 30%.
+Example: Provisioned writer (db.r6g.large = $0.192/hour) + Aurora serverless replica (4 ACU average = $0.48/hour) = $490/month vs all-Aurora serverless (8 ACU average) = $701/month. Savings: 30%.
 
 **When to use:**
 
@@ -37,33 +37,33 @@ Example: Provisioned writer (db.r6g.large = $0.192/hour) + Serverless v2 replica
 - Read workload is variable or spiky
 - Want cost predictability for writes, elasticity for reads
 
-**Switching between provisioned and Serverless v2:**
+**Switching between provisioned and serverless:**
 
-Individual instances can be modified between provisioned and Serverless v2 in place using `modify-db-instance` with `--db-instance-class db.serverless` (or back to a provisioned class like `db.r8g.2xlarge`). The cluster must have a `ServerlessV2ScalingConfiguration` set. The modification causes a brief restart of the affected instance but does not require deleting and recreating it.
+Individual instances can be modified between provisioned and serverless in place using `modify-db-instance` with `--db-instance-class db.serverless` (or back to a provisioned class like `db.r8g.2xlarge`). The cluster must have a `ServerlessV2ScalingConfiguration` set. The modification causes a brief restart of the affected instance but does not require deleting and recreating it.
 
 **Constraints:**
 
-- `ServerlessV2ScalingConfiguration` (min/max ACU) applies to all Serverless v2 instances in the cluster
-- Cannot set different ACU ranges per Serverless v2 instance
+- `ServerlessV2ScalingConfiguration` (min/max ACU) applies to all Aurora serverless instances in the cluster
+- Cannot set different ACU ranges per Aurora serverless instance
 - Provisioned instances unaffected by cluster's ACU configuration
 
 **Decision criteria:**
 
 - Monitor writer ACU usage for 30 days
 - If writer consistently stays within narrow range (e.g., 4-6 ACU): Consider provisioned writer
-- If writer varies significantly (e.g., 2-15 ACU): Stay with Serverless v2 writer
+- If writer varies significantly (e.g., 2-15 ACU): Stay with Aurora serverless writer
 
-CCM is not supported for Serverless v2 instances — see CCM subsection below for implications on failover.
+CCM is not supported for Aurora serverless instances — see CCM subsection below for implications on failover.
 
-**Aurora provisioned features not supported in Serverless v2:**
+**Aurora provisioned features not supported in Aurora serverless:**
 
-1. **Database Activity Streams (DAS):** Cannot audit database activity at database level. This is the usual blocker for regulated workloads choosing Serverless v2 — if DAS is a compliance requirement, the writer must be provisioned. See the DAS subsection in `performance-and-operations.md` for the recommended architecture and the Standard Chartered reference.
+1. **Database Activity Streams (DAS):** Cannot audit database activity at database level. This is the usual blocker for regulated workloads choosing Aurora serverless — if DAS is a compliance requirement, the writer must be provisioned. See the DAS subsection in `performance-and-operations.md` for the recommended architecture and the Standard Chartered reference.
 2. **Cluster Cache Management (CCM):** No cache pre-warming for failover (Aurora PostgreSQL only)
-3. **Aurora Auto Scaling:** Cannot automatically add/remove read replicas based on CPU usage (not needed - Serverless v2 scales capacity instead)
+3. **Aurora Auto Scaling:** Cannot automatically add/remove read replicas based on CPU usage (not needed - Aurora serverless scales capacity instead)
 
 **Features that work but require sufficient capacity:**
 
-Some Aurora features work with Serverless v2 but may cause performance issues or out-of-memory errors if the capacity range is too low:
+Some Aurora features work with Aurora serverless but may cause performance issues or out-of-memory errors if the capacity range is too low:
 
 - Memory-intensive workloads
 - Large connection pools
@@ -96,7 +96,7 @@ Aurora keeps reader buffer caches current through the **log applicator**. The wr
 
 Neither case generates I/O against the storage volume. The log applicator is how Aurora achieves sub-100ms replication lag — readers apply changes to cached pages as they arrive, rather than re-reading pages from storage.
 
-The log applicator does real work on the reader: parsing log records, acquiring latches on buffer pages, applying redo operations, and advancing the Volume Durable LSN (VDL). Under heavy write load on the writer, this consumes CPU and memory on every reader, even readers with no client query traffic. An undersized reader (e.g. a Serverless v2 instance pinned at minimum ACU) may struggle to keep up with the log stream from a heavily loaded writer.
+The log applicator does real work on the reader: parsing log records, acquiring latches on buffer pages, applying redo operations, and advancing the Volume Durable LSN (VDL). Under heavy write load on the writer, this consumes CPU and memory on every reader, even readers with no client query traffic. An undersized reader (e.g. an Aurora serverless instance pinned at minimum ACU) may struggle to keep up with the log stream from a heavily loaded writer.
 
 The 2018 Aurora SIGMOD paper specifies the ordering rules: log records are shipped from the writer in mini-transaction (MTR) chunks, applied in LSN order, and applied atomically per MTR to ensure readers see structurally consistent data.
 
@@ -133,15 +133,15 @@ Configuration:
 
 Verify: `SELECT * FROM aurora_ccm_status();`
 
-**Serverless v2 limitation:**
+**Aurora serverless limitation:**
 
-CCM is not available for Aurora Serverless v2 instances. In mixed clusters:
+CCM is not available for Aurora serverless instances. In mixed clusters:
 
-- Provisioned writer + Serverless v2 replicas: CCM cannot be used
-- Serverless v2 writer + Provisioned replicas: CCM cannot be used
+- Provisioned writer + Aurora serverless replicas: CCM cannot be used
+- Aurora serverless writer + Provisioned replicas: CCM cannot be used
 - All provisioned instances: CCM works normally
 
-The log applicator still operates on Serverless v2 readers — they receive and process the redo log stream. Only the CCM page pre-population is unavailable.
+The log applicator still operates on serverless readers — they receive and process the redo log stream. Only the CCM page pre-population is unavailable.
 
 After failover without CCM, the new writer starts with whatever pages the log applicator had kept current in its cache, but pages it never cached (because it discarded those log records) must be read from storage on demand. This causes performance degradation until the cache warms naturally (minutes to hours depending on working set size).
 
@@ -149,7 +149,7 @@ After failover without CCM, the new writer starts with whatever pages the log ap
 
 - Fast failover required: Use all-provisioned with CCM
 - Cost optimisation priority: Use mixed cluster, accept slower failover (log applicator still operates)
-- Both important: Use all-Serverless v2 with promotion tier strategy
+- Both important: Use all-Aurora serverless with promotion tier strategy
 
 ### pgvector scaling strategy
 
@@ -192,7 +192,7 @@ References:
 
 Aurora I/O-Optimised:
 
-- Compute: +30% per instance-hour (provisioned), +33% per ACU-hour (Serverless v2: $0.16 vs $0.12)
+- Compute: +30% per instance-hour (provisioned), +33% per ACU-hour (Aurora serverless: $0.16 vs $0.12)
 - Storage: $0.225/GB-month
 - Zero charges for read and write I/O operations
 - Write latency improvements, especially noticeable on larger instances
@@ -201,7 +201,7 @@ Aurora I/O-Optimised:
 
 Aurora Standard:
 
-- Compute: base rate (e.g. db.r7g.12xlarge = $6.633/hr, Serverless v2 = $0.12/ACU-hr)
+- Compute: base rate (e.g. db.r7g.12xlarge = $6.633/hr, Aurora serverless = $0.12/ACU-hr)
 - Storage: $0.10/GB-month
 - I/O charges: $0.20 per million requests
 
@@ -238,7 +238,7 @@ References:
 
 ### Optimized Reads (tiered cache + temporary objects)
 
-Aurora Optimized Reads is a property of the NVMe-backed instance classes, not a cluster setting. Provision a `d` instance (r6gd, r8gd Graviton; r6id Intel) and Optimized Reads turns on automatically. It is **not available in Serverless v2** — Serverless v2 has no local NVMe. For workloads that need it, run a provisioned `d` instance; you can switch back to Serverless v2 or a non-`d` class afterwards. Advertised benefit: up to 8x lower query latency and up to 30% cost savings for datasets larger than instance memory.
+Aurora Optimized Reads is a property of the NVMe-backed instance classes, not a cluster setting. Provision a `d` instance (r6gd, r8gd Graviton; r6id Intel) and Optimized Reads turns on automatically. It is **not available in Aurora serverless** — Aurora serverless has no local NVMe. For workloads that need it, run a provisioned `d` instance; you can switch back to serverless or a non-`d` class afterwards. Advertised benefit: up to 8x lower query latency and up to 30% cost savings for datasets larger than instance memory.
 
 Two separate capabilities, and the distinction matters:
 
@@ -247,7 +247,7 @@ Two separate capabilities, and the distinction matters:
 
 **Temp storage: EBS vs NVMe.** By default Aurora's temp storage is an EBS-backed local volume sized at 2x instance memory, monitored via `FreeLocalStorage`. With Optimized Reads temporary objects, temp files move to local NVMe instead — larger and faster, and traffic no longer crosses the network to EBS. On I/O-Optimized, Aurora allocates 2x instance memory for temp objects by default; the dynamic parameter `aurora_temp_space_size` (PostgreSQL 16.8+, 15.12+, 14.17+) resizes this from 2x memory up to 90% of total NVMe capacity with no engine restart — expansion is immediate, shrink waits for temp space to free up. `temp_tablespaces` is set to `aurora_temp_tablespace` (points at NVMe; can't be switched back to EBS). Monitor NVMe with `FreeEphemeralStorage`; the EBS `FreeLocalStorage` rule does not apply once temp objects are on NVMe.
 
-**Migration/backfill pattern.** A large materialised-view build or aggregation that fails on Serverless v2 with temp-storage exhaustion (on-disk sort spill from `ARRAY_AGG`, `ROW_NUMBER()`, big `GROUP BY`) is the canonical case. Raising `work_mem` and disabling parallelism only delays the spill. The fix: run the backfill on a provisioned `d` instance (e.g. db.r6gd/db.r8gd) so temp objects land on NVMe, optionally bumping `aurora_temp_space_size` on an I/O-Optimized cluster, then move back to Serverless v2 for steady-state serving once the build completes.
+**Migration/backfill pattern.** A large materialised-view build or aggregation that fails on serverless with temp-storage exhaustion (on-disk sort spill from `ARRAY_AGG`, `ROW_NUMBER()`, big `GROUP BY`) is the canonical case. Raising `work_mem` and disabling parallelism only delays the spill. The fix: run the backfill on a provisioned `d` instance (e.g. db.r6gd/db.r8gd) so temp objects are written to NVMe, optionally bumping `aurora_temp_space_size` on an I/O-Optimized cluster, then move back to serverless for steady-state serving once the build completes.
 
 Version floors: r8gd needs PG 14.12+/15.7+/16.3+/17.4+; r6gd and r6id need 14.9+/15.4+/16.1+. Switching between Standard and I/O-Optimized on an NVMe instance forces an immediate engine restart. Verify in-session with `show temp_tablespaces;` (expect `aurora_temp_tablespace`) and `show shared_preload_libraries;` (expect `aurora_optimized_reads_cache` when tiered cache is on). `EXPLAIN (ANALYZE, BUFFERS)` shows `aurora_orcache_hit` when the tiered cache serves reads.
 
@@ -255,7 +255,7 @@ Reference:
 
 - [Aurora Optimized Reads for PostgreSQL](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.optimized.reads.html)
 
-## 3. Aurora Serverless v2
+## 3. Aurora serverless
 
 ### Scaling behaviour
 
@@ -270,7 +270,7 @@ Reference:
 
 ### The 384 ACU ceiling (both engines as of November 2026)
 
-Aurora Serverless v2 scales to **384 ACU**, up from 256, which is roughly **768 GiB of memory** on a single serverless instance. Aurora PostgreSQL got it on 27 October 2026; **Aurora MySQL followed on 23 November 2026**, so the engine split that existed for four weeks is gone. Three conditions still attach, and they all matter when advising:
+Aurora serverless scales to **384 ACU**, up from 256, which is roughly **768 GiB of memory** on a single serverless instance. Aurora PostgreSQL got it on 27 October 2026; **Aurora MySQL followed on 23 November 2026**, so the engine split that existed for four weeks is gone. Three conditions still attach, and they all matter when advising:
 
 - **Platform version 4 required.** Clusters already on PV4 can raise the maximum with **no downtime**. Clusters on older platform versions must first upgrade to PV4, through a pending maintenance action, a stop/start, or a blue/green deployment. Read `ServerlessV2PlatformVersion` from `describe-db-instances` to check. The platform version sets its own ceiling independently of the engine: PV1 caps at 128, PV2 and PV3 at 256, PV4 at 384.
 - **Specific engine versions only.** Aurora PostgreSQL: **14.23, 15.18, 16.14, 17.10, 18.4** and higher. Aurora MySQL: **3.14.0** and higher, or **8.4.10** and higher. A cluster on PV4 but an older minor version does not get 384 until it is upgraded. This is the condition most likely to catch a customer out, because the platform version and the engine version are separate upgrades. The user guide is explicit that the usable range is set by whichever of the two is less capable.
@@ -278,19 +278,19 @@ Aurora Serverless v2 scales to **384 ACU**, up from 256, which is roughly **768 
 
 **Scale-to-zero is unaffected.** The floor is still 0 ACU with auto-pause, so the usable range on a qualifying cluster is 0 to 384 on either engine.
 
-**Do not quote 384 as a general Serverless v2 figure.** It is no longer engine-specific, but it is still version- and Region-gated, so the correct general statement is "up to 384 ACU on platform version 4 with a recent engine version, 256 otherwise". The SDK and API reference pages still document the maximum as "256 for recent Aurora versions, or 128 for older versions" and have not been updated; the user guide and the launch posts are the current sources. For a specific cluster and Region, validate with `describe-orderable-db-instance-options --db-instance-class db.serverless` or the console; do not assert from the headline.
+**Do not quote 384 as a general Aurora serverless figure.** It is no longer engine-specific, but it is still version- and Region-gated, so the correct general statement is "up to 384 ACU on platform version 4 with a recent engine version, 256 otherwise". The SDK and API reference pages still document the maximum as "256 for recent Aurora versions, or 128 for older versions" and have not been updated; the user guide and the launch posts are the current sources. For a specific cluster and Region, validate with `describe-orderable-db-instance-options --db-instance-class db.serverless` or the console; do not assert from the headline.
 
-**Where this changes advice.** The 128-to-256-to-384 progression has largely dismantled the old "Serverless v2 cannot scale high enough for a serious production workload" objection, and it now applies to MySQL customers too, who until November 2026 had 256 as a real reason to stay provisioned. At 384 ACU the ceiling is above a `db.r8g.24xlarge` on memory, so sizing is rarely the reason to choose provisioned any more. The reasons that remain are about capability, not capacity: **Database Activity Streams and Cluster Cache Management are both unsupported on Aurora Serverless**, which is a hard constraint for regulated customers who need a tamper-proof audit stream. AWS positions the 384 ceiling primarily at agentic AI workloads, where bursts, long idle windows and unpredictable arrival pair with a 0 ACU floor.
+**Where this changes advice.** The 128-to-256-to-384 progression has largely dismantled the old "Aurora serverless cannot scale high enough for a serious production workload" objection, and it now applies to MySQL customers too, who until November 2026 had 256 as a real reason to stay provisioned. At 384 ACU the ceiling is above a `db.r8g.24xlarge` on memory, so sizing is rarely the reason to choose provisioned any more. The reasons that remain are about capability, not capacity: **Database Activity Streams and Cluster Cache Management are both unsupported on Aurora Serverless**, which is a hard constraint for regulated customers who need a tamper-proof audit stream. AWS positions the 384 ceiling primarily at agentic AI workloads, where bursts, long idle windows and unpredictable arrival pair with a 0 ACU floor.
 
 For an Aurora MySQL customer specifically, the upgrade needed to reach 384 can be larger than the PostgreSQL one. Aurora MySQL 3.14.0 is a minor upgrade inside the MySQL 8.0-compatible line, but 8.4.10 sits in the MySQL 8.4-compatible line, which is a major version upgrade carrying its own compatibility work. Do not present "upgrade to 8.4.10" as a routine patch.
 
 ### Instant scaling (platform versions 3 and 4)
 
-Aurora Serverless v2 adds up to 16 ACU to current capacity within one second, and keeps scaling in those steps toward the configured maximum as demand grows, up to 384 ACU on a qualifying cluster and 256 elsewhere. Instant scaling works at any ACU level inside the configured minimum and maximum, not only from low capacity. In-flight queries are not disrupted while capacity is added.
+Aurora serverless adds up to 16 ACU to current capacity within one second, and keeps scaling in those steps toward the configured maximum as demand grows, up to 384 ACU on a qualifying cluster and 256 elsewhere. Instant scaling works at any ACU level inside the configured minimum and maximum, not only from low capacity. In-flight queries are not disrupted while capacity is added.
 
 **Measured, eu-west-1, platform version 4, October 2026.** A 0 ACU / 16 ACU express-configuration cluster held 0.5 ACU while idle, dropped to 0.0 ACU after the 300-second idle window, and then took **18.9 seconds** to accept the first connection. An immediate second connection took **0.8 seconds**. So the real resume penalty ran above AWS's documented "under 15 seconds" — quote 15 to 30 seconds as the planning figure, not 15.
 
-Operational gotcha from the same test: `describe-db-instances` reported `DBInstanceStatus: available` throughout, including while the cluster was actually paused at 0.0 ACU. You cannot detect a paused Serverless v2 instance from the instance status. Use the `ServerlessDatabaseCapacity` CloudWatch metric and look for 0.
+Operational gotcha from the same test: `describe-db-instances` reported `DBInstanceStatus: available` throughout, including while the cluster was actually paused at 0.0 ACU. You cannot detect a paused Aurora serverless instance from the instance status. Use the `ServerlessDatabaseCapacity` CloudWatch metric and look for 0.
 
 **Instant scaling and scale-to-zero are a trade-off, not a package.** Sub-second scaling is measured from a *running* cluster. A cluster at a 0 ACU floor is paused, and the first connection pays a resume penalty before any scaling happens: AWS documents resume as under 15 seconds and recommends setting client `connectTimeout` and `sslResponseTimeout` above 15 seconds with connection retry logic, so budget 15 to 30 seconds. The AWS benchmark that showed 0.5 → 12 ACU in under a second ran with a **0.5 ACU minimum**, never from paused. Never quote "scales in a second" and "costs nothing when idle" as though a single configuration delivers both — pick the floor per database: 0 ACU where a cold start is acceptable, 0.5 ACU where first-request latency matters.
 
@@ -302,11 +302,11 @@ Operational gotcha from the same test: `describe-db-instances` reported `DBInsta
 Benchmark evidence from AWS (both Sysbench, Aurora PostgreSQL, platform version 4):
 
 - Scaling speed: min 0.5 ACU / max 12 ACU, `oltp_write_only.lua` load then a simple ordered `SELECT`. `ServerlessDatabaseCapacity` went 0.5 → 12 ACU in under one second.
-- Throughput parity: min 4 ACU / max 16 ACU against a provisioned db.r8g.xlarge, 100 tables totalling 16 GiB, 256 threads, write-heavy. The provisioned instance leads for roughly the first 10 seconds because its shared buffer already holds the whole dataset; Serverless v2 closes the gap after about one minute and then matches it for the rest of the run.
+- Throughput parity: min 4 ACU / max 16 ACU against a provisioned db.r8g.xlarge, 100 tables totalling 16 GiB, 256 threads, write-heavy. The provisioned instance leads for roughly the first 10 seconds because its shared buffer already holds the whole dataset; Aurora serverless closes the gap after about one minute and then matches it for the rest of the run.
 
 What this changes in advice:
 
-- The old objection "Serverless v2 cannot react fast enough to a spike" is obsolete on platform versions 3 and 4, provided the cluster is running. Stop recommending an inflated minimum ACU purely as spike headroom; a 0.5 ACU floor is enough to get sub-second scaling.
+- The old objection "Aurora serverless cannot react fast enough to a spike" is obsolete on platform versions 3 and 4, provided the cluster is running. Stop recommending an inflated minimum ACU purely as spike headroom; a 0.5 ACU floor is enough to get sub-second scaling.
 - Cold cache, not scaling latency, is now the first-minute constraint. The buffer-cache guidance below still applies: size minimum ACU to keep the working set resident if the first seconds of a burst matter.
 - Agentic AI and MCP-server workloads are the canonical fit: bursts of queries, long idle windows, unpredictable arrival. Pair instant scaling with a 0 ACU minimum so the idle windows cost nothing.
 - Before quoting instant scaling to a customer, confirm their platform version. A cluster on version 1 or 2 needs an upgrade first, and that is a concrete, small action item.
@@ -342,7 +342,7 @@ Provisioned PostgreSQL:
 max_connections = LEAST({DBInstanceClassMemory}/9531392, 5000)
 ```
 
-Serverless v2 PostgreSQL:
+Aurora serverless PostgreSQL:
 
 | Min ACU | Max ACU | max_connections |
 |---------|---------|-----------------|
@@ -379,7 +379,7 @@ Use the official AWS tool to evaluate migration candidates:
 
 - [Aurora Serverless v2 Migration Assessment Tool](https://github.com/aws-samples/sample-aurora-serverless-migration-assessment-tool)
 
-Serverless v2 is a good fit when:
+Aurora serverless is a good fit when:
 
 - Variable workload with significant idle periods
 - Spiky traffic patterns

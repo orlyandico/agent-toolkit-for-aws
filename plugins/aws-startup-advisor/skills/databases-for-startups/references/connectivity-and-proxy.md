@@ -74,7 +74,7 @@ References:
 - [RDS Proxy connection considerations](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy-connections.html): client connection max life, application-side pooling
 - [PgBouncer versus RDS Proxy for PostgreSQL connection pooling](https://aws.amazon.com/blogs/database/understanding-the-differences-between-pgbouncer-and-amazon-rds-proxy-for-postgresql-connection-pooling/): `SET LOCAL`, `ALTER ROLE`, no PostgreSQL pinning filters
 
-### RDS Proxy with Serverless v2
+### RDS Proxy with Aurora serverless
 
 Supported. Provides connection pooling during ACU scaling events, reduced connection overhead, prevention of connection storms, up to 66% faster failover. Pricing is separate from ACU costs (charged per vCPU-hour).
 

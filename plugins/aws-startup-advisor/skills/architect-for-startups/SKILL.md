@@ -68,7 +68,7 @@ guidance.
 
 - [NoSQL (when access patterns are clear)](references/dynamodb.md) —
 - [Relational databases (when you need SQL)](references/rds-aurora.md)
-- [Database depth beyond the default pick](../databases-for-startups/SKILL.md): choosing between engines, HA and DR, Serverless v2 scaling and auto-pause, vector search, connection pooling, migrations, upgrades and performance. Load the `databases-for-startups` skill for these instead of answering from the two files above.
+- [Database depth beyond the default pick](../databases-for-startups/SKILL.md): choosing between engines, HA and DR, Aurora serverless scaling and auto-pause, vector search, connection pooling, migrations, upgrades and performance. Load the `databases-for-startups` skill for these instead of answering from the two files above.
 - [Object storage](references/s3.md)
 
 ### Networking & Delivery

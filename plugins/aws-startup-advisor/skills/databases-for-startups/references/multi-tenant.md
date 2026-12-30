@@ -6,9 +6,9 @@ Tenancy model choice (pool with row-level security, bridge, silo), bin-packing, 
 
 ### Bin-packing effect
 
-Consolidating multiple Serverless v2 clusters onto a single cluster creates a bin-packing effect where individual tenant spikes average out. With 50+ tenants, spikes are statistically unlikely to align, producing a smoother aggregate load.
+Consolidating multiple Aurora serverless clusters onto a single cluster creates a bin-packing effect where individual tenant spikes average out. With 50+ tenants, spikes are statistically unlikely to align, producing a smoother aggregate load.
 
-Consequence: Sustained average utilisation increases, potentially crossing the 25% threshold where provisioned instances become cheaper than Serverless v2. Model this before consolidating by summing `ServerlessDatabaseCapacity` metrics across all clusters at each timestamp over 30 days.
+Consequence: Sustained average utilisation increases, potentially crossing the 25% threshold where provisioned instances become cheaper than Aurora serverless. Model this before consolidating by summing `ServerlessDatabaseCapacity` metrics across all clusters at each timestamp over 30 days.
 
 Trade-off: Improved cost efficiency at the expense of increased blast radius.
 

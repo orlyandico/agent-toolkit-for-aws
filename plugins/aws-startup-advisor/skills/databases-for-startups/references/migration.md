@@ -91,7 +91,7 @@ capability. Practically, class selection is part of the migration rather than a
 separate modernisation step, and `db.r8g` and `db.serverless` both clear the
 Database Savings Plan generation bar that `db.m5d` fails.
 
-**Sizing warning on Serverless v2 as the target.** One ACU is approximately
+**Sizing warning on serverless as the target.** One ACU is approximately
 2 GiB of memory. Sizing SV2 from a cost model rather than from the source's
 memory in use is a common and expensive mistake: check `FreeableMemory` on the
 source first, and note that `max_connections` on SV2 derives from the *maximum*
@@ -101,7 +101,7 @@ for serverless to harvest, and a provisioned Graviton class is usually both
 cheaper and safer. Compare against provisioned before recommending SV2.
 
 **The ceiling is no longer the constraint, but two capabilities are.** Aurora
-Serverless v2 now reaches 384 ACU on both engines, roughly 768 GiB of memory, on
+Aurora serverless now reaches 384 ACU on both engines, roughly 768 GiB of memory, on
 platform version 4 with a qualifying engine version: PostgreSQL 18.4, 17.10,
 16.14, 15.18 or 14.23, and since 23 November 2026 MySQL 3.14.0 or 8.4.10. So
 "the source is too big for serverless" is rarely true, including for a MySQL

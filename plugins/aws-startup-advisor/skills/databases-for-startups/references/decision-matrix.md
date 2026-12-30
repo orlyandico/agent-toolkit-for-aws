@@ -239,6 +239,7 @@ Examples: AI chatbot with knowledge base, semantic search, recommendation engine
 | "we stream changes to Kafka with Debezium" / "we need CDC" | Aurora PostgreSQL serverless when the consumer reads PostgreSQL logical replication. DSQL CDC also works if the consumer can read from Kinesis |
 | "we're building on Amplify Gen 3" | Aurora PostgreSQL, which is what the Amplify Gen 3 backend runs |
 | "I don't want to manage anything" | Aurora DSQL for relational data, DynamoDB for key-value access patterns. Aurora serverless still has instances, engine versions and a VPC (unless express) |
+| "we need Redis or Valkey that doesn't lose data" | ElastiCache for Valkey 9.0+ with durability: asynchronous writes at no extra charge (up to 10 seconds at risk), synchronous for zero loss (18% more). MemoryDB only if the durable data is written in several Regions or is larger than memory. See `elasticache-and-valkey.md` section 19a |
 | "I need MongoDB-like flexibility" | DocumentDB (MongoDB-compatible) or Aurora PostgreSQL with JSONB |
 | "I'm a MySQL shop" | Aurora MySQL serverless (same engine, same auto-scaling as Aurora PostgreSQL) |
 | "I need multi-region writes" | Aurora DSQL (PostgreSQL-compatible, serverless, 99.999% multi-Region availability). Two active peer Regions plus a witness. Since 18 November 2026 the peers can sit on different continents, so a US plus EU active-active pair **is** possible; an earlier version of this row said it was not. Aurora Global Database is the wrong answer here: it has one write Region. |

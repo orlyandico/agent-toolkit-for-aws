@@ -202,7 +202,7 @@ References:
 
 **Compliance-grade auditing: use Database Activity Streams, not full pgaudit.**
 
-When the driver is a regulator rather than performance troubleshooting, DAS is the right answer and pgaudit is the wrong one. DAS streams activity off the instance to Kinesis instead of writing it to a log volume you cannot measure. The feature itself is free; Kinesis charges for the data stream. DAS requires provisioned instances — it is not available on Serverless v2.
+When the driver is a regulator, not performance troubleshooting, DAS is the right answer and pgaudit is the wrong one. DAS streams activity off the instance to Kinesis instead of writing it to a log volume you cannot measure. The feature itself is free; Kinesis charges for the data stream. DAS requires provisioned instances — it is not available on serverless.
 
 The architectural point that resolves the "the regulator wants everything but all-statement logging is unmonitorable" tension: **capture everything and filter outside the database.** Standard Chartered's Atlas platform does exactly this, and the deck is public: [re:Invent 2021 FSI301, Standard Chartered Bank: Migrating core banking to AWS](https://d1.awsstatic.com/events/reinvent/2021/Standard_Chartered_Bank_Migrating_core_banking_to_AWS_FSI301.pdf). Their stated pipeline: a dedicated DAS role configures Aurora "to ensure the separation of duty"; DAS sends all activity events to Kinesis Data Streams; a stream processor filters to retain only relevant security events; Firehose delivers to Splunk in near-real time. The separation-of-duty detail is the one an auditor asks about.
 

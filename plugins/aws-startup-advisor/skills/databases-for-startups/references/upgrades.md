@@ -211,7 +211,7 @@ If an upgrade fails and the error is not clearly tied to a data incompatibility 
 
 **Open a support case immediately when an upgrade fails**, even if a retry subsequently succeeds. There are several reasons for this:
 
-1. **Root cause analysis.** AWS service teams have visibility into internal engine logs, storage-layer events, and fleet-wide patterns that are not exposed to customers. A support case triggers investigation into whether the failure was caused by a known issue, a data-level problem, or a transient platform event.
+1. **Root cause analysis.** AWS can see internal engine logs, storage-layer events, and fleet-wide patterns that are not exposed to customers. A support case triggers investigation into whether the failure was caused by a known issue, a data-level problem, or a transient platform event.
 
 2. **Protecting your production upgrade.** If you tested on a snapshot and it failed, AWS Support can advise whether the failure is specific to your data (and thus likely to recur on production) or was transient and safe to proceed past.
 

@@ -129,7 +129,7 @@ Database Insights breaks database load down by SQL statement and wait event, is 
 
 ### Write throughput and primary key choice
 
-Storage layer upgrades on 19 November 2026 delivered up to 50% higher write throughput for transactional workloads, applied automatically to new and existing clusters at no extra cost. Gains are largest on tables whose primary key always increases, such as a timestamp or a time-ordered ID (ULID, UUIDv7): AWS internal testing recorded up to 200% more inserts per second on an audit log table keyed by event time.
+Storage layer upgrades on 19 November 2026 delivered up to 50% higher write throughput for transactional workloads, applied automatically to new and existing clusters at no extra cost. Gains are largest on tables whose primary key always increases, such as a timestamp or a time-ordered ID (ULID, UUIDv7): In tests published with the [launch announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/aurora-dsql-higher-write-throughput/), an audit log table keyed by event time accepted up to 200% more inserts per second.
 
 **Read that as improved tolerance of ascending keys, not a change of recommendation.** The primary key guidance still says to use randomly distributed keys for high write volumes, because a monotonically increasing key directs every new insert to one storage partition. DSQL handles that pattern at high write rates, and now handles it better, but well-distributed keys still perform better overall. Random UUID (`gen_random_uuid()`) remains the documented default. Ascending keys are the right choice for read-mostly or infrequently changed tables, where write distribution matters less, and those are the tables the 19 November gain helps most.
 

@@ -38,7 +38,8 @@ When selecting a vector database on AWS, follow this sequence:
    - Object data (PDFs, documents, audio, video): DocumentDB
    - JSON documents: DocumentDB
    - Graph data: Neptune Analytics
-   - Other NoSQL with sub-10ms latency + durability: MemoryDB
+   - Other NoSQL with sub-10ms latency + durability in one Region: ElastiCache for Valkey 9.0+ with durability on
+   - Other NoSQL with sub-10ms latency + durability written in several Regions: MemoryDB
    - Other NoSQL with sub-10ms latency, no durability: ElastiCache (Valkey 8.2+)
    - Low query volume (<100 QPS), latency tolerance >400ms: Amazon S3 Vectors (directly, or as a Bedrock Knowledge Base vector store)
    - Advanced full-text search, hybrid search, cost-optimised: OpenSearch Service
@@ -142,7 +143,7 @@ Binary quantisation hits recall hard. The 768-dimension dataset drops to 0.659 �
 
 ### No native int8 (8-bit) quantisation in pgvector
 
-pgvector does not have a native int8 vector type. The jump goes from halfvec (16-bit) to bit (1-bit). There is no open issue or roadmap item for int8 support. The pgvector maintainer has kept the extension lean — halfvec and bit cover the two ends of the spectrum, and anything in between requires a fundamentally different approach (scalar quantisation with range mapping, or product quantisation with codebooks) which adds complexity to the index build and query path.
+pgvector does not have a native int8 vector type. The jump goes from halfvec (16-bit) to bit (1-bit). The pgvector maintainer has kept the extension lean — halfvec and bit cover the two ends of the spectrum, and anything in between requires a fundamentally different approach (scalar quantisation with range mapping, or product quantisation with codebooks) which adds complexity to the index build and query path.
 
 **Alternative for int8/product quantisation:**
 
